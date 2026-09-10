@@ -1,0 +1,97 @@
+name: Build Cross-Platform Installers (Windows, Linux, macOS)
+
+on:
+  push:
+    branches: [ java-editor, main, master ]
+  pull_request:
+    branches: [ java-editor, main, master ]
+  workflow_dispatch:
+
+jobs:
+  # ── 1. Windows MSI Build ──────────────────────────────────────────────────
+  build-windows:
+    name: Build Windows MSI Installer
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
+      - name: Package Windows MSI Installer
+        shell: pwsh
+        run: |
+          .\build-msi.ps1
+
+      - name: Upload Windows MSI Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiteCode-Windows-MSI
+          path: dist/*.msi
+
+  # ── 2. Linux Packages Build (.deb, .rpm, .tar.gz) ─────────────────────────
+  build-linux:
+    name: Build Linux Native Packages (.deb, .rpm, .tar.gz)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
+      - name: Install Linux Packaging Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm fakeroot
+
+      - name: Package Linux Installers
+        run: |
+          chmod +x ./build-linux.sh
+          ./build-linux.sh
+
+      - name: Upload Linux Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiteCode-Linux-Packages
+          path: |
+            dist/linux/*.deb
+            dist/linux/*.rpm
+            dist/linux/*.tar.gz
+
+  # ── 3. macOS Build (.dmg, .pkg) ───────────────────────────────────────────
+  build-mac:
+    name: Build macOS Installers (.dmg, .pkg)
+    runs-on: macos-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
+      - name: Package macOS Installers
+        run: |
+          chmod +x ./build-mac.sh
+          ./build-mac.sh
+
+      - name: Upload macOS Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiteCode-macOS-Packages
+          path: |
+            dist/mac/*.dmg
+            dist/mac/*.pkg
