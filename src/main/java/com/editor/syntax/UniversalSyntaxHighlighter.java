@@ -100,6 +100,12 @@ public final class UniversalSyntaxHighlighter implements SyntaxHighlighter {
     /** Identifiers immediately followed by '(' — method/function calls. */
     private static final String METHOD_PATTERN = "\\b[a-zA-Z_][a-zA-Z0-9_]*(?=\\s*\\()";
 
+    /** Variable and identifier names: visited, inStack, temp, sum, nodes, n, etc. */
+    private static final String VARIABLE_PATTERN = "\\b[a-zA-Z_][a-zA-Z0-9_]*\\b";
+
+    /** Operators: =, +, -, *, /, %, <, >, !, &, |, ^, ~, ? */
+    private static final String OPERATOR_PATTERN = "[=+\\-*/%<>!&|^~?]";
+
     // ── Compiled master pattern ───────────────────────────────────────────────
 
     /*
@@ -107,17 +113,19 @@ public final class UniversalSyntaxHighlighter implements SyntaxHighlighter {
      * incorrectly tokenized as keywords/types/etc.
      */
     private static final Pattern PATTERN = Pattern.compile(
-            "(?<STRING>"     + STRING_PATTERN     + ")"
-            + "|(?<COMMENT>" + COMMENT_PATTERN    + ")"
+            "(?<STRING>"        + STRING_PATTERN     + ")"
+            + "|(?<COMMENT>"    + COMMENT_PATTERN    + ")"
             + "|(?<ANNOTATION>" + ANNOTATION_PATTERN + ")"
-            + "|(?<KEYWORD>" + KEYWORD_PATTERN    + ")"
-            + "|(?<TYPE>"    + TYPE_PATTERN        + ")"
-            + "|(?<METHOD>"  + METHOD_PATTERN      + ")"
-            + "|(?<NUMBER>"  + NUMBER_PATTERN      + ")"
-            + "|(?<PAREN>"   + PAREN_PATTERN       + ")"
-            + "|(?<BRACE>"   + BRACE_PATTERN       + ")"
-            + "|(?<BRACKET>" + BRACKET_PATTERN     + ")"
-            + "|(?<SEMICOLON>" + SEMICOLON_PATTERN + ")",
+            + "|(?<KEYWORD>"    + KEYWORD_PATTERN    + ")"
+            + "|(?<TYPE>"       + TYPE_PATTERN       + ")"
+            + "|(?<METHOD>"     + METHOD_PATTERN     + ")"
+            + "|(?<NUMBER>"     + NUMBER_PATTERN     + ")"
+            + "|(?<VARIABLE>"   + VARIABLE_PATTERN   + ")"
+            + "|(?<OPERATOR>"   + OPERATOR_PATTERN   + ")"
+            + "|(?<PAREN>"      + PAREN_PATTERN      + ")"
+            + "|(?<BRACE>"      + BRACE_PATTERN      + ")"
+            + "|(?<BRACKET>"    + BRACKET_PATTERN    + ")"
+            + "|(?<SEMICOLON>"  + SEMICOLON_PATTERN  + ")",
             Pattern.MULTILINE
     );
 
@@ -144,7 +152,7 @@ public final class UniversalSyntaxHighlighter implements SyntaxHighlighter {
             // Gap before this match — unstyled plain text
             int gapLength = matcher.start() - lastEnd;
             if (gapLength > 0) {
-                spansBuilder.add(Collections.emptyList(), gapLength);
+                spansBuilder.add(Collections.singleton("plain-text"), gapLength);
             }
 
             // Determine which group matched
@@ -153,7 +161,7 @@ public final class UniversalSyntaxHighlighter implements SyntaxHighlighter {
             if (styleClass != null) {
                 spansBuilder.add(Collections.singleton(styleClass), matcher.end() - matcher.start());
             } else {
-                spansBuilder.add(Collections.emptyList(), matcher.end() - matcher.start());
+                spansBuilder.add(Collections.singleton("plain-text"), matcher.end() - matcher.start());
             }
 
             lastEnd = matcher.end();
@@ -162,7 +170,7 @@ public final class UniversalSyntaxHighlighter implements SyntaxHighlighter {
         // Trailing unstyled text
         int trailingLength = sourceText.length() - lastEnd;
         if (trailingLength > 0) {
-            spansBuilder.add(Collections.emptyList(), trailingLength);
+            spansBuilder.add(Collections.singleton("plain-text"), trailingLength);
         }
 
         return spansBuilder.create();
@@ -177,6 +185,8 @@ public final class UniversalSyntaxHighlighter implements SyntaxHighlighter {
         if (m.group("TYPE")       != null) return "type";
         if (m.group("METHOD")     != null) return "method";
         if (m.group("NUMBER")     != null) return "number";
+        if (m.group("VARIABLE")   != null) return "variable";
+        if (m.group("OPERATOR")   != null) return "operator";
         if (m.group("PAREN")      != null) return "paren";
         if (m.group("BRACE")      != null) return "brace";
         if (m.group("BRACKET")    != null) return "bracket";

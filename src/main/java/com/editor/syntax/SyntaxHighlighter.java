@@ -51,7 +51,7 @@ public interface SyntaxHighlighter {
      */
     static StyleSpans<Collection<String>> plainSpans(int length) {
         StyleSpansBuilder<Collection<String>> b = new StyleSpansBuilder<>();
-        b.add(Collections.emptyList(), Math.max(length, 0));
+        b.add(Collections.singleton("plain-text"), Math.max(length, 0));
         return b.create();
     }
 }

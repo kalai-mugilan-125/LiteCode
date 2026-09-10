@@ -182,9 +182,18 @@
     -fx-highlight-text-fill: #000000;
 }
 
-/* Default paragraph text color */
+/* Default unstyled code text & plain text (variables, operators, package names) */
+.code-area .styled-text-node {
+    -fx-fill: #000000;
+}
+
+.code-area .plain-text,
+.plain-text {
+    -fx-fill: #000000;
+}
+
 .code-area .paragraph-text {
-    -fx-fill: #1f2328;
+    -fx-fill: #000000;
 }
 
 .code-area .virtual-flow {
@@ -202,6 +211,18 @@
 }
 
 /* ── Syntax Token Colors (VS Code Light+ Palette) ─────────────────────────── */
+
+/* Variable and identifier names (visited, inStack, nodes, n, sum, temp, etc.) */
+.code-area .variable,
+.variable {
+    -fx-fill: #000000;
+}
+
+/* Operators (=, +, -, *, <, >, !, etc.) */
+.code-area .operator,
+.operator {
+    -fx-fill: #000000;
+}
 
 /* Keywords: if, for, class, public, package, etc. */
 .code-area .keyword,

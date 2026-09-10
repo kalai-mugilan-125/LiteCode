@@ -159,9 +159,18 @@
     -fx-highlight-text-fill: #ffffff;
 }
 
-/* Default paragraph text color */
+/* Default unstyled code text & plain text (variables, operators, package names) */
+.code-area .styled-text-node {
+    -fx-fill: #ffffff;
+}
+
+.code-area .plain-text,
+.plain-text {
+    -fx-fill: #ffffff;
+}
+
 .code-area .paragraph-text {
-    -fx-fill: #e0e0e0;
+    -fx-fill: #ffffff;
 }
 
 /* RichTextFX virtual flow background */
@@ -180,6 +189,18 @@
 }
 
 /* ── Syntax Token Colors (must match CSS class names in UniversalSyntaxHighlighter) ── */
+
+/* Variable and identifier names (visited, inStack, nodes, n, sum, temp, etc.) */
+.code-area .variable,
+.variable {
+    -fx-fill: #ffffff;
+}
+
+/* Operators (=, +, -, *, <, >, !, etc.) */
+.code-area .operator,
+.operator {
+    -fx-fill: #ffffff;
+}
 
 /* Keywords: if, for, class, public, package, etc. */
 .code-area .keyword,
