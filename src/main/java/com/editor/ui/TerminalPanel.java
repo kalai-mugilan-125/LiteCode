@@ -263,7 +263,7 @@ public final class TerminalPanel extends VBox {
             if (lower.equals("cd..")) target = "..";
             
             String promptPrefix = CliExecutionStrategy.INSTANCE.getActiveShell().generatePrompt(currentDirectory.getAbsolutePath());
-            appendStyledLine(promptPrefix + input + "\n", "#38bdf8", true);
+            appendStyledLine(promptPrefix + input + "\n", getCommandColor(), false);
 
             File targetDir = new File(currentDirectory, target);
             // Handle absolute paths
@@ -288,7 +288,7 @@ public final class TerminalPanel extends VBox {
         // Handle drive letter change (e.g. D:)
         if (input.matches("^[a-zA-Z]:$")) {
             String promptPrefix = CliExecutionStrategy.INSTANCE.getActiveShell().generatePrompt(currentDirectory.getAbsolutePath());
-            appendStyledLine(promptPrefix + input + "\n", "#38bdf8", true);
+            appendStyledLine(promptPrefix + input + "\n", getCommandColor(), false);
             
             File drive = new File(input + "\\");
             if (drive.exists() && drive.isDirectory()) {
@@ -347,6 +347,26 @@ public final class TerminalPanel extends VBox {
 
     // ── Private: output rendering ─────────────────────────────────────────────
 
+    private String getCommandColor() {
+        return ThemeManager.isDark() ? "#38bdf8" : "#0969da";
+    }
+
+    private String getErrorColor() {
+        return ThemeManager.isDark() ? "#f87171" : "#cf222e";
+    }
+
+    private String getSystemInfoColor() {
+        return ThemeManager.isDark() ? "#fbbf24" : "#9a6700";
+    }
+
+    private String getDefaultTextColor() {
+        return ThemeManager.isDark() ? "#d4d4d4" : "#1f2328";
+    }
+
+    private String getInfoColor() {
+        return ThemeManager.isDark() ? "#7ca668" : "#1a7f37";
+    }
+
     /**
      * Appends a line of output from the process runner to the terminal output flow.
      *
@@ -357,13 +377,13 @@ public final class TerminalPanel extends VBox {
      */
     private void appendOutput(ProcessRunner.LineType type, String line) {
         switch (type) {
-            case COMMAND     -> appendStyledLine(line + "\n", "#38bdf8", true);
-            case STDERR      -> appendAnsiLine(line + "\n", "#f87171");
+            case COMMAND     -> appendStyledLine(line + "\n", getCommandColor(), false);
+            case STDERR      -> appendAnsiLine(line + "\n", getErrorColor());
             case SYSTEM_INFO -> {
-                appendStyledLine(line + "\n", "#fbbf24", false);
+                appendStyledLine(line + "\n", getSystemInfoColor(), false);
                 setRunningState(false, null);
             }
-            default          -> appendAnsiLine(line + "\n", "#d4d4d4");
+            default          -> appendAnsiLine(line + "\n", getDefaultTextColor());
         }
 
         // Trim if over capacity
@@ -377,7 +397,7 @@ public final class TerminalPanel extends VBox {
     }
 
     private void appendInfo(String message) {
-        appendStyledLine(message + "\n", "#6a9955", false);
+        appendStyledLine(message + "\n", getInfoColor(), false);
     }
 
     /**
