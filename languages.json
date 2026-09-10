@@ -1,0 +1,50 @@
+{
+  "python": {
+    "name": "Python",
+    "extensions": [".py", ".pyw"],
+    "command": "python -u \"%FILE%\"",
+    "workingDir": "%DIR%"
+  },
+  "cpp": {
+    "name": "C++",
+    "extensions": [".cpp", ".cxx", ".cc"],
+    "command": "g++ \"%FILE%\" -O2 -std=c++20 -o \"%OUT%\" && \"%OUT%\"",
+    "workingDir": "%DIR%"
+  },
+  "c": {
+    "name": "C",
+    "extensions": [".c"],
+    "command": "gcc \"%FILE%\" -O2 -o \"%OUT%\" && \"%OUT%\"",
+    "workingDir": "%DIR%"
+  },
+  "javascript": {
+    "name": "JavaScript",
+    "extensions": [".js", ".mjs"],
+    "command": "node \"%FILE%\"",
+    "workingDir": "%DIR%"
+  },
+  "typescript": {
+    "name": "TypeScript",
+    "extensions": [".ts"],
+    "command": "npx ts-node \"%FILE%\"",
+    "workingDir": "%DIR%"
+  },
+  "java": {
+    "name": "Java",
+    "extensions": [".java"],
+    "command": "javac \"%FILE%\" && java -cp \"%DIR%\" \"%CLASS%\"",
+    "workingDir": "%DIR%"
+  },
+  "rust": {
+    "name": "Rust",
+    "extensions": [".rs"],
+    "command": "rustc \"%FILE%\" -o \"%OUT%\" && \"%OUT%\"",
+    "workingDir": "%DIR%"
+  },
+  "go": {
+    "name": "Go",
+    "extensions": [".go"],
+    "command": "go run \"%FILE%\"",
+    "workingDir": "%DIR%"
+  }
+}
