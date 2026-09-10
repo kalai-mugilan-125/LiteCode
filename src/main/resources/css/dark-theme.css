@@ -159,10 +159,8 @@
     -fx-highlight-text-fill: #ffffff;
 }
 
-/* Default paragraph text color and general unstyled identifier fill */
-.code-area .paragraph-text,
-.code-area .styled-text-node,
-.code-area .text {
+/* Default paragraph text color */
+.code-area .paragraph-text {
     -fx-fill: #e0e0e0;
 }
 
@@ -184,57 +182,68 @@
 /* ── Syntax Token Colors (must match CSS class names in UniversalSyntaxHighlighter) ── */
 
 /* Keywords: if, for, class, public, package, etc. */
+.code-area .keyword,
 .keyword {
     -fx-fill: #4fc1ff;
 }
 
 /* Type names: String, List, LargestSumCycle, Scanner, etc. */
+.code-area .type,
 .type {
     -fx-fill: #4ec9b0;
 }
 
 /* String literals: "hello", 'world', `template` */
+.code-area .string,
 .string {
     -fx-fill: #ce9178;
 }
 
 /* Line and block comments */
+.code-area .comment,
 .comment {
     -fx-fill: #7ca668;
     -fx-font-style: italic;
 }
 
 /* Numeric literals: 42, 3.14, 0xFF */
+.code-area .number,
 .number {
     -fx-fill: #b5cea8;
 }
 
 /* Annotations and decorators: @Override, @Bean */
+.code-area .annotation,
 .annotation {
     -fx-fill: #dcdcaa;
 }
 
 /* Method / function calls: println(), doSomething() */
+.code-area .method,
 .method {
     -fx-fill: #dcdcaa;
 }
 
 /* Parentheses: ( ) */
+.code-area .paren,
 .paren {
     -fx-fill: #ffd700;
 }
 
 /* Curly braces: { } */
+.code-area .brace,
 .brace {
     -fx-fill: #ffd700;
 }
 
 /* Square brackets: [ ] */
+.code-area .bracket,
 .bracket {
     -fx-fill: #ffd700;
 }
 
 /* Semicolons: ; */
+.code-area .semicolon,
 .semicolon {
     -fx-fill: #d4d4d4;
 }

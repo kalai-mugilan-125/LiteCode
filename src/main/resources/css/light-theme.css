@@ -182,9 +182,8 @@
     -fx-highlight-text-fill: #000000;
 }
 
-.code-area .paragraph-text,
-.code-area .styled-text-node,
-.code-area .text {
+/* Default paragraph text color */
+.code-area .paragraph-text {
     -fx-fill: #1f2328;
 }
 
@@ -205,57 +204,68 @@
 /* ── Syntax Token Colors (VS Code Light+ Palette) ─────────────────────────── */
 
 /* Keywords: if, for, class, public, package, etc. */
+.code-area .keyword,
 .keyword {
     -fx-fill: #0000ff;
 }
 
 /* Type names: String, Scanner, LargestSumCycle, etc. */
+.code-area .type,
 .type {
     -fx-fill: #267f99;
 }
 
 /* String literals: "hello", 'world' */
+.code-area .string,
 .string {
     -fx-fill: #a31515;
 }
 
 /* Line and block comments */
+.code-area .comment,
 .comment {
     -fx-fill: #008000;
     -fx-font-style: italic;
 }
 
 /* Numeric literals: 42, 3.14, -1 */
+.code-area .number,
 .number {
     -fx-fill: #098658;
 }
 
 /* Annotations and decorators: @Override */
+.code-area .annotation,
 .annotation {
     -fx-fill: #795e26;
 }
 
 /* Method / function calls: println(), findSum() */
+.code-area .method,
 .method {
     -fx-fill: #795e26;
 }
 
 /* Parentheses: ( ) */
+.code-area .paren,
 .paren {
     -fx-fill: #0431fa;
 }
 
 /* Curly braces: { } */
+.code-area .brace,
 .brace {
     -fx-fill: #000000;
 }
 
 /* Square brackets: [ ] */
+.code-area .bracket,
 .bracket {
     -fx-fill: #af00db;
 }
 
 /* Semicolons: ; */
+.code-area .semicolon,
 .semicolon {
     -fx-fill: #24292f;
 }
