@@ -124,28 +124,16 @@ public final class MainLayout extends BorderPane {
         preventExternalPaste.setSelected(com.editor.security.ClipboardGuard.isBlockExternalPasteEnabled());
         preventExternalPaste.setOnAction(e -> com.editor.security.ClipboardGuard.setBlockExternalPasteEnabled(preventExternalPaste.isSelected()));
 
-        Menu editThemeStyleMenu = createThemeStyleMenu();
-
-        editMenu.getItems().addAll(undo, redo, new SeparatorMenuItem(), preventExternalPaste, new SeparatorMenuItem(), editThemeStyleMenu);
+        editMenu.getItems().addAll(undo, redo, new SeparatorMenuItem(), preventExternalPaste);
 
         // ── View menu ─────────────────────────────────────────────────────────
         Menu viewMenu = new Menu("_View");
         MenuItem refreshTree = menuItem("Refresh Explorer", null, null,
                 () -> fileTreePanel.refresh());
 
-        Menu themeMenu = new Menu("Theme");
-        MenuItem darkThemeItem = menuItem("🌙 Dark Mode", null, null,
-                () -> ThemeManager.applyTheme(getScene(), ThemeManager.Theme.DARK));
-        MenuItem lightThemeItem = menuItem("☀️ Light Mode", null, null,
-                () -> ThemeManager.applyTheme(getScene(), ThemeManager.Theme.LIGHT));
-        MenuItem toggleThemeItem = menuItem("Toggle Theme", KeyCode.T, KeyCombination.CONTROL_DOWN,
-                () -> ThemeManager.toggleTheme(getScene()));
+        Menu themeStyleMenu = createThemeStyleMenu();
 
-        Menu viewThemeStyleMenu = createThemeStyleMenu();
-
-        themeMenu.getItems().addAll(darkThemeItem, lightThemeItem, new SeparatorMenuItem(), toggleThemeItem, new SeparatorMenuItem(), viewThemeStyleMenu);
-
-        viewMenu.getItems().addAll(refreshTree, new SeparatorMenuItem(), themeMenu);
+        viewMenu.getItems().addAll(refreshTree, new SeparatorMenuItem(), themeStyleMenu);
 
         // ── Run menu ──────────────────────────────────────────────────────────
         Menu runMenu = new Menu("_Run");

@@ -483,6 +483,12 @@
     -fx-font-weight: bold;
 }
 
+.status-ram-label {
+    -fx-text-fill:   #ffffff;
+    -fx-font-size:   11.5px;
+    -fx-font-family: "Consolas", "Segoe UI", monospace;
+}
+
 /* ── Scroll Bars (global) ────────────────────────────────────────────────────── */
 .scroll-bar {
     -fx-background-color: #1e1e1e;

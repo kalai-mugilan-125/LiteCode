@@ -2,12 +2,15 @@ package com.editor.ui;
 
 import com.editor.core.EditorContext;
 import com.editor.core.EditorEvent;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.util.Duration;
 
 /**
  * Bottom status bar that observes {@link EditorEvent} changes via the {@link com.editor.core.EventBus}.
@@ -25,6 +28,7 @@ public final class StatusBar extends HBox {
     private final Label cursorLabel;
     private final Label languageLabel;
     private final Label dirtyLabel;
+    private final Label ramLabel;
 
     public StatusBar(EditorContext ctx) {
         setAlignment(Pos.CENTER_LEFT);
@@ -43,7 +47,7 @@ public final class StatusBar extends HBox {
         leftBox.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(leftBox, Priority.ALWAYS);
 
-        // Right side: security badge + theme toggle + language + cursor
+        // Right side: security badge + theme toggle + RAM usage + language + cursor
         Label securityBadge = new Label("🛡️ Anti-Paste Active");
         securityBadge.getStyleClass().add("status-security-label");
 
@@ -54,13 +58,23 @@ public final class StatusBar extends HBox {
             themeBtn.setText(next.getDisplayName());
         });
 
+        ramLabel = new Label();
+        ramLabel.getStyleClass().add("status-ram-label");
+        updateRamUsage(ramLabel);
+
+        Timeline ramTimeline = new Timeline(
+                new KeyFrame(Duration.seconds(2), e -> updateRamUsage(ramLabel))
+        );
+        ramTimeline.setCycleCount(Timeline.INDEFINITE);
+        ramTimeline.play();
+
         languageLabel = new Label("Plain Text");
         languageLabel.getStyleClass().add("status-language-label");
 
         cursorLabel = new Label("Ln 1, Col 1");
         cursorLabel.getStyleClass().add("status-cursor-label");
 
-        HBox rightBox = new HBox(12, securityBadge, themeBtn, languageLabel, cursorLabel);
+        HBox rightBox = new HBox(12, securityBadge, themeBtn, ramLabel, languageLabel, cursorLabel);
         rightBox.setAlignment(Pos.CENTER_RIGHT);
 
         getChildren().addAll(leftBox, rightBox);
@@ -80,4 +94,12 @@ public final class StatusBar extends HBox {
                     ? "-fx-text-fill: #fbbf24;" : "");
         });
     }
+
+    private void updateRamUsage(Label label) {
+        Runtime rt = Runtime.getRuntime();
+        long usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024);
+        long totalMb = rt.totalMemory() / (1024 * 1024);
+        label.setText("💾 RAM: " + usedMb + " / " + totalMb + " MB");
+    }
 }
+
