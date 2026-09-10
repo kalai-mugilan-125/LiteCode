@@ -1,12 +1,15 @@
 package com.editor.exec;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public class LanguageCommandMap {
 
@@ -27,6 +30,16 @@ public class LanguageCommandMap {
     public LanguageCommandMap() {
         initDefaults();
         loadFromJson(Path.of("languages.json"));
+        try {
+            Path appDir = Path.of(LanguageCommandMap.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParent();
+            if (appDir != null) {
+                loadFromJson(appDir.resolve("languages.json"));
+                if (appDir.getParent() != null) {
+                    loadFromJson(appDir.getParent().resolve("languages.json"));
+                }
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     private void initDefaults() {
@@ -45,24 +58,20 @@ public class LanguageCommandMap {
         if (!Files.exists(jsonPath)) return;
         try {
             String content = Files.readString(jsonPath);
-            // Lightweight regex parsing of languages.json
-            Pattern blockPattern = Pattern.compile("\"([^\"]+)\"\\s*:\\s*\\{([^}]+)\\}");
-            Matcher m = blockPattern.matcher(content);
-            while (m.find()) {
-                String body = m.group(2);
-                Pattern cmdPattern = Pattern.compile("\"command\"\\s*:\\s*\"([^\"]+)\"");
-                Pattern extPattern = Pattern.compile("\"extensions\"\\s*:\\s*\\[([^\\]]+)\\]");
-
-                Matcher cmdMatcher = cmdPattern.matcher(body);
-                Matcher extMatcher = extPattern.matcher(body);
-
-                if (cmdMatcher.find() && extMatcher.find()) {
-                    String cmd = cmdMatcher.group(1).replace("\\\"", "\"");
-                    String exts = extMatcher.group(1);
-                    for (String ext : exts.split(",")) {
-                        ext = ext.trim().replace("\"", "");
-                        if (!ext.isEmpty()) {
-                            configs.put(ext, new CommandConfig(ext, cmd, "%DIR%"));
+            JsonObject root = JsonParser.parseString(content).getAsJsonObject();
+            for (String key : root.keySet()) {
+                JsonElement el = root.get(key);
+                if (el != null && el.isJsonObject()) {
+                    JsonObject obj = el.getAsJsonObject();
+                    if (obj.has("command") && obj.has("extensions")) {
+                        String cmd = obj.get("command").getAsString();
+                        String name = obj.has("name") ? obj.get("name").getAsString() : key;
+                        JsonArray exts = obj.getAsJsonArray("extensions");
+                        for (JsonElement extEl : exts) {
+                            String ext = extEl.getAsString().trim();
+                            if (!ext.isEmpty()) {
+                                configs.put(ext, new CommandConfig(name, cmd, "%DIR%"));
+                            }
                         }
                     }
                 }

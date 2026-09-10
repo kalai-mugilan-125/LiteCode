@@ -45,7 +45,8 @@ public class ProcessRunner {
                 ProcessBuilder pb;
                 boolean isWindows = System.getProperty("os.name").toLowerCase().contains("win");
                 if (isWindows) {
-                    pb = new ProcessBuilder("cmd.exe", "/c", command);
+                    // /d disables AutoRun (prevents fastfetch/banner contamination), /c runs command
+                    pb = new ProcessBuilder("cmd.exe", "/d", "/c", command);
                 } else {
                     pb = new ProcessBuilder("sh", "-c", command);
                 }
