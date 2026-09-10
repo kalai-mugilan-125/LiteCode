@@ -1,36 +1,61 @@
 package com.editor;
 
+import com.editor.core.EditorContext;
 import com.editor.ui.MainLayout;
 import javafx.application.Application;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 
-public class App extends Application {
+import java.nio.file.Path;
+import java.util.logging.Logger;
+
+/**
+ * JavaFX application entry point for LiteCode.
+ *
+ * <p>Initialization order:
+ * <ol>
+ *   <li>Determine workspace root (working directory at launch)</li>
+ *   <li>Initialize {@link EditorContext} singleton (wires all services)</li>
+ *   <li>Create {@link MainLayout} (reads from EditorContext)</li>
+ *   <li>Load the dark theme CSS</li>
+ *   <li>Show the primary window</li>
+ * </ol>
+ */
+public final class App extends Application {
+
+    private static final Logger LOG = Logger.getLogger(App.class.getName());
 
     private MainLayout mainLayout;
 
     @Override
     public void start(Stage primaryStage) {
-        primaryStage.setTitle("LiteCode - JavaFX Lightweight Editor (Strict No-AI)");
+        // ── 1. Initialize EditorContext with workspace root ────────────────────
+        Path workspaceRoot = Path.of(System.getProperty("user.dir")).toAbsolutePath().normalize();
+        EditorContext.initialize(workspaceRoot);
+        LOG.info("[App] Starting LiteCode. Workspace: " + workspaceRoot);
 
-        mainLayout = new MainLayout(primaryStage);
-        Scene scene = new Scene(mainLayout, 1340, 820);
+        // ── 2. Build UI ───────────────────────────────────────────────────────
+        mainLayout = new MainLayout(primaryStage, EditorContext.getInstance());
 
-        // Load custom VS Code dark theme
+        // ── 3. Create scene + load CSS ────────────────────────────────────────
+        Scene scene = new Scene(mainLayout, 1360, 840);
         var cssUrl = getClass().getResource("/css/dark-theme.css");
         if (cssUrl != null) {
             scene.getStylesheets().add(cssUrl.toExternalForm());
+            LOG.info("[App] Dark theme CSS loaded.");
+        } else {
+            LOG.warning("[App] dark-theme.css not found on classpath!");
         }
 
+        // ── 4. Configure stage ────────────────────────────────────────────────
+        primaryStage.setTitle("LiteCode — Lightweight Code Editor (No-AI)");
         primaryStage.setScene(scene);
         primaryStage.setMinWidth(960);
         primaryStage.setMinHeight(600);
 
-        // Ensure child processes are cleanly killed on window close
+        // Graceful shutdown: kill child processes on window close
         primaryStage.setOnCloseRequest(e -> {
-            if (mainLayout != null) {
-                mainLayout.shutdown();
-            }
+            if (mainLayout != null) mainLayout.shutdown();
         });
 
         primaryStage.show();
@@ -38,9 +63,7 @@ public class App extends Application {
 
     @Override
     public void stop() {
-        if (mainLayout != null) {
-            mainLayout.shutdown();
-        }
+        if (mainLayout != null) mainLayout.shutdown();
     }
 
     public static void main(String[] args) {

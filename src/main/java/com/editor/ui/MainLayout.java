@@ -1,7 +1,6 @@
 package com.editor.ui;
 
-import com.editor.exec.LanguageCommandMap;
-import com.editor.exec.ProcessRunner;
+import com.editor.core.EditorContext;
 import javafx.application.Platform;
 import javafx.geometry.Orientation;
 import javafx.scene.control.*;
@@ -11,148 +10,195 @@ import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.stage.DirectoryChooser;
+import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 
 import java.io.File;
-import java.nio.file.Path;
 
-public class MainLayout extends BorderPane {
+/**
+ * Root layout of the LiteCode editor window.
+ *
+ * <h3>Layout structure:</h3>
+ * <pre>
+ * ┌────────────────────────────────────────────────┐
+ * │  MenuBar                                       │
+ * ├──────────┬─────────────────────────────────────┤
+ * │          │  EditorTabPane (code editor)         │
+ * │ FileTree │───────────────────────────────────── │
+ * │  Panel   │  TerminalPanel (interactive CLI)     │
+ * ├──────────┴─────────────────────────────────────┤
+ * │  StatusBar                                     │
+ * └────────────────────────────────────────────────┘
+ * </pre>
+ *
+ * <p>Uses {@link EditorContext} as the single wiring point for all sub-components.
+ */
+public final class MainLayout extends BorderPane {
 
-    private final Stage stage;
-    private final ProcessRunner processRunner;
-    private final LanguageCommandMap languageCommandMap;
+    private final Stage         stage;
+    private final EditorContext ctx;
+
     private final EditorTabPane editorTabPane;
     private final FileTreePanel fileTreePanel;
     private final TerminalPanel terminalPanel;
-    private final StatusBar statusBar;
+    private final StatusBar     statusBar;
 
-    public MainLayout(Stage stage) {
+    public MainLayout(Stage stage, EditorContext ctx) {
         this.stage = stage;
-        this.processRunner = new ProcessRunner();
-        this.languageCommandMap = new LanguageCommandMap();
+        this.ctx   = ctx;
 
-        this.editorTabPane = new EditorTabPane();
-        this.fileTreePanel = new FileTreePanel(Path.of("."), editorTabPane);
-        this.terminalPanel = new TerminalPanel(processRunner, languageCommandMap, editorTabPane);
-        this.statusBar = new StatusBar();
+        this.editorTabPane = new EditorTabPane(ctx);
+        this.fileTreePanel = new FileTreePanel(ctx, editorTabPane);
+        this.terminalPanel = new TerminalPanel(ctx, editorTabPane);
+        this.statusBar     = new StatusBar(ctx);
 
-        // Connect status bar callbacks
-        editorTabPane.setCursorListener(statusBar::setCursorPosition);
-        editorTabPane.setActiveFileListener(path -> {
-            if (path != null) {
-                statusBar.setLanguage(languageCommandMap.getLanguageName(path.toFile()));
-            } else {
-                statusBar.setLanguage("Plain Text");
-            }
-        });
+        // ── Top: menu bar ─────────────────────────────────────────────────────
+        setTop(buildMenuBar());
 
-        // Setup layouts
-        setTop(createMenuBar());
+        // ── Centre: [file tree | [editor / terminal]] ─────────────────────────
+        SplitPane vertSplit = new SplitPane();
+        vertSplit.setOrientation(Orientation.VERTICAL);
+        vertSplit.getItems().addAll(editorTabPane, terminalPanel);
+        vertSplit.setDividerPositions(0.68);
 
-        // Split editor & terminal vertically
-        SplitPane centerSplit = new SplitPane();
-        centerSplit.setOrientation(Orientation.VERTICAL);
-        centerSplit.getItems().addAll(editorTabPane, terminalPanel);
-        centerSplit.setDividerPositions(0.68);
+        SplitPane horizSplit = new SplitPane();
+        horizSplit.setOrientation(Orientation.HORIZONTAL);
+        horizSplit.getItems().addAll(fileTreePanel, vertSplit);
+        horizSplit.setDividerPositions(0.22);
 
-        // Split explorer & center horizontally
-        SplitPane mainSplit = new SplitPane();
-        mainSplit.setOrientation(Orientation.HORIZONTAL);
-        mainSplit.getItems().addAll(fileTreePanel, centerSplit);
-        mainSplit.setDividerPositions(0.22);
+        setCenter(horizSplit);
 
-        setCenter(mainSplit);
+        // ── Bottom: status bar ────────────────────────────────────────────────
         setBottom(statusBar);
 
-        // Register global key accelerators
-        setupKeyShortcuts();
+        // ── Global keyboard shortcuts ─────────────────────────────────────────
+        registerShortcuts();
 
-        // Open an initial file
+        // Open an initial untitled buffer
         editorTabPane.newFile();
     }
 
-    private MenuBar createMenuBar() {
-        MenuBar menuBar = new MenuBar();
+    // ── Menu bar ──────────────────────────────────────────────────────────────
 
-        // File Menu
-        Menu fileMenu = new Menu("File");
-        MenuItem newFileItem = new MenuItem("New File");
-        newFileItem.setAccelerator(new KeyCodeCombination(KeyCode.N, KeyCombination.CONTROL_DOWN));
-        newFileItem.setOnAction(e -> editorTabPane.newFile());
+    private MenuBar buildMenuBar() {
+        MenuBar bar = new MenuBar();
 
-        MenuItem openFolderItem = new MenuItem("Open Workspace Folder...");
-        openFolderItem.setOnAction(e -> {
+        // ── File menu ──────────────────────────────────────────────────────────
+        Menu fileMenu = new Menu("_File");
+
+        MenuItem newFile = menuItem("New File", KeyCode.N, KeyCombination.CONTROL_DOWN,
+                () -> editorTabPane.newFile());
+
+        MenuItem openFile = menuItem("Open File...", null, null, () -> {
+            FileChooser fc = new FileChooser();
+            fc.setTitle("Open File");
+            File f = fc.showOpenDialog(stage);
+            if (f != null) editorTabPane.openFile(f.toPath());
+        });
+
+        MenuItem openFolder = menuItem("Open Folder...", null, null, () -> {
             DirectoryChooser dc = new DirectoryChooser();
             dc.setTitle("Select Workspace Folder");
             File dir = dc.showDialog(stage);
-            if (dir != null) {
-                fileTreePanel.setRootPath(dir.toPath());
-            }
+            if (dir != null) fileTreePanel.setRootPath(dir.toPath());
         });
 
-        MenuItem saveItem = new MenuItem("Save");
-        saveItem.setAccelerator(new KeyCodeCombination(KeyCode.S, KeyCombination.CONTROL_DOWN));
-        saveItem.setOnAction(e -> editorTabPane.saveActiveFile());
+        MenuItem save = menuItem("Save", KeyCode.S, KeyCombination.CONTROL_DOWN,
+                () -> editorTabPane.saveActiveFile());
 
-        MenuItem exitItem = new MenuItem("Exit");
-        exitItem.setOnAction(e -> {
+        MenuItem exit = menuItem("Exit", null, null, () -> {
             shutdown();
             Platform.exit();
         });
 
-        fileMenu.getItems().addAll(newFileItem, openFolderItem, saveItem, new SeparatorMenuItem(), exitItem);
+        fileMenu.getItems().addAll(newFile, openFile, openFolder,
+                new SeparatorMenuItem(), save, new SeparatorMenuItem(), exit);
 
-        // Run Menu
-        Menu runMenu = new Menu("Run");
-        MenuItem runItem = new MenuItem("Run Active File");
-        runItem.setAccelerator(new KeyCodeCombination(KeyCode.F5));
-        runItem.setOnAction(e -> terminalPanel.runActiveFile());
+        // ── Edit menu ─────────────────────────────────────────────────────────
+        Menu editMenu = new Menu("_Edit");
+        // These items delegate to the active CodeArea via scene-level events
+        MenuItem undo = menuItem("Undo", KeyCode.Z, KeyCombination.CONTROL_DOWN, null);
+        MenuItem redo = menuItem("Redo", KeyCode.Y, KeyCombination.CONTROL_DOWN, null);
+        editMenu.getItems().addAll(undo, redo);
 
-        MenuItem stopItem = new MenuItem("Stop Execution");
-        stopItem.setAccelerator(new KeyCodeCombination(KeyCode.F5, KeyCombination.SHIFT_DOWN));
-        stopItem.setOnAction(e -> terminalPanel.stopExecution());
+        // ── View menu ─────────────────────────────────────────────────────────
+        Menu viewMenu = new Menu("_View");
+        MenuItem refreshTree = menuItem("Refresh Explorer", null, null,
+                () -> fileTreePanel.refresh());
+        viewMenu.getItems().add(refreshTree);
 
-        runMenu.getItems().addAll(runItem, stopItem);
+        // ── Run menu ──────────────────────────────────────────────────────────
+        Menu runMenu = new Menu("_Run");
 
-        // Help Menu
-        Menu helpMenu = new Menu("Help");
-        MenuItem aboutItem = new MenuItem("About LiteCode");
-        aboutItem.setOnAction(e -> showAboutDialog());
-        helpMenu.getItems().add(aboutItem);
+        MenuItem run = menuItem("Run Active File", KeyCode.F5, null,
+                () -> terminalPanel.runActiveFile());
 
-        menuBar.getMenus().addAll(fileMenu, runMenu, helpMenu);
-        return menuBar;
+        MenuItem stop = new MenuItem("Stop Execution");
+        stop.setAccelerator(new KeyCodeCombination(KeyCode.F5, KeyCombination.SHIFT_DOWN));
+        stop.setOnAction(e -> terminalPanel.stopExecution());
+
+        runMenu.getItems().addAll(run, stop);
+
+        // ── Help menu ─────────────────────────────────────────────────────────
+        Menu helpMenu = new Menu("_Help");
+        MenuItem about = menuItem("About LiteCode", null, null, this::showAbout);
+        helpMenu.getItems().add(about);
+
+        bar.getMenus().addAll(fileMenu, editMenu, viewMenu, runMenu, helpMenu);
+        return bar;
     }
 
-    private void setupKeyShortcuts() {
+    // ── Keyboard shortcuts ────────────────────────────────────────────────────
+
+    private void registerShortcuts() {
         addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.F5) {
-                if (event.isShiftDown()) {
-                    terminalPanel.stopExecution();
-                } else {
-                    terminalPanel.runActiveFile();
-                }
+                if (event.isShiftDown()) terminalPanel.stopExecution();
+                else                    terminalPanel.runActiveFile();
                 event.consume();
             }
         });
     }
 
-    private void showAboutDialog() {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("About LiteCode (JavaFX)");
-        alert.setHeaderText("LiteCode JavaFX Code Editor");
-        alert.setContentText("A lightweight, cross-platform code editor with:\n" +
-                "• Strict Zero-AI architecture (no background LLMs or telemetry)\n" +
-                "• Complete CLI-based execution & streaming output\n" +
-                "• Low memory target (~100-180 MB active JVM)\n" +
-                "• Workspace folder navigation & multi-tab editing\n" +
-                "• Configurable execution via languages.json");
-        alert.showAndWait();
+    // ── About dialog ──────────────────────────────────────────────────────────
+
+    private void showAbout() {
+        Alert dlg = new Alert(Alert.AlertType.INFORMATION);
+        dlg.setTitle("About LiteCode");
+        dlg.setHeaderText("LiteCode — Lightweight Code Editor v1.0");
+        dlg.setContentText(
+                "Architecture:  Pure OOP · JavaFX 21 · RichTextFX\n" +
+                "Security:      Sandboxed file system · Atomic writes · No path traversal\n" +
+                "Execution:     CLI-based · Strategy pattern · Full ANSI terminal\n" +
+                "Languages:     Java · Python · C/C++ · JavaScript · TypeScript\n" +
+                "               Rust · Go · Ruby · Shell · Kotlin\n\n" +
+                "Zero AI · Zero telemetry · Zero network connections\n" +
+                "Memory target: < 150 MB active JVM"
+        );
+        dlg.showAndWait();
     }
 
+    // ── Lifecycle ─────────────────────────────────────────────────────────────
+
+    /** Shuts down all services; call on window close. */
     public void shutdown() {
-        if (processRunner != null) {
-            processRunner.stop();
+        ctx.shutdown();
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private static MenuItem menuItem(String label, KeyCode key,
+                                     KeyCombination.Modifier modifier,
+                                     Runnable action) {
+        MenuItem item = new MenuItem(label);
+        if (key != null) {
+            item.setAccelerator(modifier != null
+                    ? new KeyCodeCombination(key, modifier)
+                    : new KeyCodeCombination(key));
         }
+        if (action != null) {
+            item.setOnAction(e -> action.run());
+        }
+        return item;
     }
 }

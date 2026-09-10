@@ -1,140 +1,177 @@
 package com.editor.ui;
 
-import javafx.collections.ObservableList;
+import com.editor.core.EditorContext;
+import com.editor.core.EditorEvent;
+import com.editor.security.SecureFileSystem;
+import com.editor.security.SecurityViolationException;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
+import java.util.logging.Logger;
 
-public class FileTreePanel extends VBox {
+/**
+ * Left-panel file explorer backed by the {@link SecureFileSystem}.
+ *
+ * <h3>Features:</h3>
+ * <ul>
+ *   <li>Lazy-loading tree view (children loaded on first expansion)</li>
+ *   <li>Context menu: <em>New File</em>, <em>New Folder</em>, <em>Rename</em>,
+ *       <em>Delete</em>, <em>Refresh</em></li>
+ *   <li>File icons by extension family</li>
+ *   <li>Ignores hidden directories and known build output directories</li>
+ *   <li>All write/delete operations go through {@link SecureFileSystem}</li>
+ * </ul>
+ */
+public final class FileTreePanel extends VBox {
 
-    private final TreeView<Path> treeView;
-    private final Label workspaceLabel;
-    private Path rootPath;
-    private final EditorTabPane editorTabPane;
+    private static final Logger LOG = Logger.getLogger(FileTreePanel.class.getName());
 
+    /** Directory/file names that are excluded from the tree view. */
     private static final Set<String> IGNORED = Set.of(
-            ".git", ".svn", "target", "build", "third_party", ".vscode", ".idea",
-            "__pycache__", "node_modules", "tools"
+            ".git", ".svn", ".hg", ".idea", ".vscode", ".agents",
+            "target", "build", "out", "dist", "node_modules",
+            "__pycache__", "tools", ".gradle", ".mvn"
     );
 
-    public FileTreePanel(Path initialPath, EditorTabPane editorTabPane) {
-        this.rootPath = initialPath.toAbsolutePath().normalize();
+    // ── Dependencies ──────────────────────────────────────────────────────────
+
+    private final EditorContext  ctx;
+    private final SecureFileSystem fs;
+    private final EditorTabPane  editorTabPane;
+
+    // ── UI nodes ──────────────────────────────────────────────────────────────
+
+    private final TreeView<Path> treeView;
+    private final Label          workspaceLabel;
+
+    // ── Constructor ───────────────────────────────────────────────────────────
+
+    public FileTreePanel(EditorContext ctx, EditorTabPane editorTabPane) {
+        this.ctx           = ctx;
+        this.fs            = ctx.getFileSystem();
         this.editorTabPane = editorTabPane;
 
         setSpacing(4);
-        setPadding(new Insets(6, 6, 6, 6));
+        setPadding(new Insets(6));
         getStyleClass().add("tree-view-panel");
+        setMinWidth(160);
 
-        // Header
-        HBox header = new HBox(6);
-        workspaceLabel = new Label("EXPLORER: " + rootPath.getFileName());
-        workspaceLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #969696; -fx-font-size: 11px;");
+        // ── Header ────────────────────────────────────────────────────────────
+        workspaceLabel = new Label();
+        workspaceLabel.getStyleClass().add("explorer-title");
         HBox.setHgrow(workspaceLabel, Priority.ALWAYS);
 
-        Button newFileBtn = new Button("+");
-        newFileBtn.getStyleClass().add("btn-secondary");
-        newFileBtn.setTooltip(new Tooltip("New Untitled File"));
-        newFileBtn.setOnAction(e -> editorTabPane.newFile());
+        Button newFileBtn = iconButton("+", "btn-secondary", "New File");
+        newFileBtn.setId("tree-new-file-btn");
+        newFileBtn.setOnAction(e -> promptCreate(fs.getWorkspaceRoot(), false));
 
-        Button refreshBtn = new Button("⟳");
-        refreshBtn.getStyleClass().add("btn-secondary");
-        refreshBtn.setTooltip(new Tooltip("Refresh File Tree"));
+        Button newDirBtn = iconButton("📁+", "btn-secondary", "New Folder");
+        newDirBtn.setId("tree-new-dir-btn");
+        newDirBtn.setOnAction(e -> promptCreate(fs.getWorkspaceRoot(), true));
+
+        Button refreshBtn = iconButton("⟳", "btn-secondary", "Refresh");
+        refreshBtn.setId("tree-refresh-btn");
         refreshBtn.setOnAction(e -> refresh());
 
-        header.getChildren().addAll(workspaceLabel, newFileBtn, refreshBtn);
+        HBox header = new HBox(4, workspaceLabel, newFileBtn, newDirBtn, refreshBtn);
+        header.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        header.setPadding(new Insets(0, 0, 4, 0));
 
-        // TreeView
+        // ── Tree view ─────────────────────────────────────────────────────────
         treeView = new TreeView<>();
         treeView.setShowRoot(true);
+        treeView.getStyleClass().add("file-tree");
         VBox.setVgrow(treeView, Priority.ALWAYS);
 
         setupCellFactory();
+        updateWorkspaceLabel();
         refresh();
 
         getChildren().addAll(header, treeView);
+
+        // Re-render when the workspace changes
+        ctx.getEventBus().subscribe(EditorEvent.WORKSPACE_CHANGED, (Path newRoot) -> {
+            updateWorkspaceLabel();
+            refresh();
+        });
     }
 
+    // ── Public API ────────────────────────────────────────────────────────────
+
+    /** Changes the explorer root and refreshes the tree. */
     public void setRootPath(Path newPath) {
-        this.rootPath = newPath.toAbsolutePath().normalize();
-        workspaceLabel.setText("EXPLORER: " + rootPath.getFileName());
-        refresh();
+        ctx.changeWorkspace(newPath.toAbsolutePath().normalize());
     }
 
+    /** Fully reloads the tree from the file system. */
     public void refresh() {
-        if (!Files.exists(rootPath)) return;
-        TreeItem<Path> rootItem = createNode(rootPath);
+        Path root = fs.getWorkspaceRoot();
+        if (!Files.exists(root)) return;
+        TreeItem<Path> rootItem = createLazyNode(root);
         rootItem.setExpanded(true);
         treeView.setRoot(rootItem);
+        updateWorkspaceLabel();
     }
 
-    private TreeItem<Path> createNode(Path path) {
+    // ── Private: lazy tree ────────────────────────────────────────────────────
+
+    /**
+     * Creates a lazy {@link TreeItem} whose children are populated on first expansion.
+     * This avoids walking the entire directory tree at startup.
+     */
+    private TreeItem<Path> createLazyNode(Path path) {
         return new TreeItem<>(path) {
-            private boolean isLeaf;
-            private boolean isFirstTimeChildren = true;
-            private boolean isFirstTimeLeaf = true;
+            private boolean childrenLoaded = false;
+            private Boolean leafCache = null;
 
             @Override
-            public ObservableList<TreeItem<Path>> getChildren() {
-                if (isFirstTimeChildren) {
-                    isFirstTimeChildren = false;
-                    super.getChildren().setAll(buildChildren(this));
+            public javafx.collections.ObservableList<TreeItem<Path>> getChildren() {
+                if (!childrenLoaded) {
+                    childrenLoaded = true;
+                    super.getChildren().setAll(buildChildren(path));
                 }
                 return super.getChildren();
             }
 
             @Override
             public boolean isLeaf() {
-                if (isFirstTimeLeaf) {
-                    isFirstTimeLeaf = false;
-                    isLeaf = !Files.isDirectory(getValue());
+                if (leafCache == null) {
+                    leafCache = !Files.isDirectory(getValue());
                 }
-                return isLeaf;
+                return leafCache;
             }
         };
     }
 
-    private List<TreeItem<Path>> buildChildren(TreeItem<Path> TreeItem) {
-        Path path = TreeItem.getValue();
-        if (path == null || !Files.isDirectory(path)) {
-            return Collections.emptyList();
+    private List<TreeItem<Path>> buildChildren(Path directory) {
+        if (!Files.isDirectory(directory)) return Collections.emptyList();
+
+        List<Path> dirs  = new ArrayList<>();
+        List<Path> files = new ArrayList<>();
+
+        for (Path child : fs.listDirectory(directory)) {
+            String name = child.getFileName().toString();
+            if (name.startsWith(".") || IGNORED.contains(name)) continue;
+            if (Files.isDirectory(child)) dirs.add(child);
+            else files.add(child);
         }
 
-        List<TreeItem<Path>> children = new ArrayList<>();
-        try (DirectoryStream<Path> stream = Files.newDirectoryStream(path)) {
-            List<Path> dirs = new ArrayList<>();
-            List<Path> files = new ArrayList<>();
+        dirs.sort(Comparator.comparing(p -> p.getFileName().toString().toLowerCase()));
+        files.sort(Comparator.comparing(p -> p.getFileName().toString().toLowerCase()));
 
-            for (Path entry : stream) {
-                String name = entry.getFileName().toString();
-                if (IGNORED.contains(name) || name.startsWith(".")) continue;
-
-                if (Files.isDirectory(entry)) {
-                    dirs.add(entry);
-                } else {
-                    files.add(entry);
-                }
-            }
-
-            dirs.sort(Comparator.comparing(Path::getFileName));
-            files.sort(Comparator.comparing(Path::getFileName));
-
-            for (Path dir : dirs) {
-                children.add(createNode(dir));
-            }
-            for (Path file : files) {
-                children.add(createNode(file));
-            }
-        } catch (IOException ignored) {
-        }
+        List<TreeItem<Path>> children = new ArrayList<>(dirs.size() + files.size());
+        for (Path d : dirs)   children.add(createLazyNode(d));
+        for (Path f : files)  children.add(createLazyNode(f));
         return children;
     }
+
+    // ── Private: cell factory ─────────────────────────────────────────────────
 
     private void setupCellFactory() {
         treeView.setCellFactory(tv -> {
@@ -145,65 +182,189 @@ public class FileTreePanel extends VBox {
                     if (empty || item == null) {
                         setText(null);
                         setGraphic(null);
+                        setStyle("");
                     } else {
-                        String name = item.getFileName() != null ? item.getFileName().toString() : item.toString();
-                        if (Files.isDirectory(item)) {
-                            setText("📁 " + name);
-                        } else {
-                            setText("  📄 " + name);
-                        }
+                        String name = item.getFileName() != null
+                                ? item.getFileName().toString() : item.toString();
+                        setText(fileIcon(item) + " " + name);
+                        setStyle("");
                     }
                 }
             };
 
+            // Single-click to open file
             cell.setOnMouseClicked(event -> {
-                if (!cell.isEmpty()) {
-                    Path path = cell.getItem();
-                    if (Files.isRegularFile(path)) {
-                        editorTabPane.openFile(path);
-                    }
+                if (cell.isEmpty()) return;
+                Path p = cell.getItem();
+                if (event.getClickCount() == 2 && Files.isRegularFile(p)) {
+                    editorTabPane.openFile(p);
                 }
             });
 
             // Context menu
-            ContextMenu contextMenu = new ContextMenu();
-            MenuItem newFileItem = new MenuItem("New File Here...");
-            newFileItem.setOnAction(e -> {
-                Path target = cell.isEmpty() ? rootPath : cell.getItem();
-                if (!Files.isDirectory(target)) target = target.getParent();
-                promptCreateFile(target);
-            });
-
-            MenuItem refreshItem = new MenuItem("Refresh");
-            refreshItem.setOnAction(e -> refresh());
-
-            contextMenu.getItems().addAll(newFileItem, new SeparatorMenuItem(), refreshItem);
-            cell.setContextMenu(contextMenu);
-
+            cell.setContextMenu(buildContextMenu(cell));
             return cell;
         });
     }
 
-    private void promptCreateFile(Path parentDir) {
-        TextInputDialog dialog = new TextInputDialog("Untitled.java");
-        dialog.setTitle("New File");
-        dialog.setHeaderText("Create a new file in: " + parentDir.getFileName());
-        dialog.setContentText("File name:");
+    private ContextMenu buildContextMenu(TreeCell<Path> cell) {
+        ContextMenu menu = new ContextMenu();
 
-        dialog.showAndWait().ifPresent(fileName -> {
-            if (!fileName.trim().isEmpty()) {
-                Path targetFile = parentDir.resolve(fileName.trim());
-                try {
-                    if (!Files.exists(targetFile)) {
-                        Files.createFile(targetFile);
+        MenuItem newFile = new MenuItem("📄 New File Here");
+        newFile.setOnAction(e -> {
+            Path target = contextTarget(cell);
+            promptCreate(target, false);
+        });
+
+        MenuItem newFolder = new MenuItem("📁 New Folder Here");
+        newFolder.setOnAction(e -> {
+            Path target = contextTarget(cell);
+            promptCreate(target, true);
+        });
+
+        MenuItem rename = new MenuItem("✏ Rename");
+        rename.setOnAction(e -> {
+            if (!cell.isEmpty()) promptRename(cell.getItem());
+        });
+
+        MenuItem delete = new MenuItem("🗑 Delete");
+        delete.setStyle("-fx-text-fill: #f87171;");
+        delete.setOnAction(e -> {
+            if (!cell.isEmpty()) promptDelete(cell.getItem());
+        });
+
+        MenuItem refresh = new MenuItem("⟳ Refresh");
+        refresh.setOnAction(e -> refresh());
+
+        menu.getItems().addAll(newFile, newFolder, new SeparatorMenuItem(),
+                rename, delete, new SeparatorMenuItem(), refresh);
+        return menu;
+    }
+
+    /** Returns the directory that is the context target for creation operations. */
+    private Path contextTarget(TreeCell<Path> cell) {
+        if (cell.isEmpty()) return fs.getWorkspaceRoot();
+        Path p = cell.getItem();
+        return Files.isDirectory(p) ? p : (p.getParent() != null ? p.getParent() : fs.getWorkspaceRoot());
+    }
+
+    // ── Private: file operations ──────────────────────────────────────────────
+
+    private void promptCreate(Path parentDir, boolean isDir) {
+        String defaultName = isDir ? "new-folder" : "Untitled.java";
+        TextInputDialog dlg = new TextInputDialog(defaultName);
+        dlg.setTitle(isDir ? "New Folder" : "New File");
+        dlg.setHeaderText("Create in: " + shortenPath(parentDir));
+        dlg.setContentText("Name:");
+
+        dlg.showAndWait().ifPresent(name -> {
+            if (name.isBlank()) return;
+            try {
+                Path target = fs.resolveSafe(parentDir, name.strip());
+                if (isDir) {
+                    fs.createDirectories(target);
+                } else {
+                    fs.createDirectories(target.getParent() != null ? target.getParent() : parentDir);
+                    if (!Files.exists(target)) {
+                        fs.writeFileAtomic(target, "");
                     }
+                    editorTabPane.openFile(target);
+                }
+                refresh();
+            } catch (SecurityViolationException ex) {
+                showError("Security Error", ex.getMessage());
+            } catch (IOException ex) {
+                showError("Create Error", ex.getMessage());
+            }
+        });
+    }
+
+    private void promptRename(Path target) {
+        String current = target.getFileName().toString();
+        TextInputDialog dlg = new TextInputDialog(current);
+        dlg.setTitle("Rename");
+        dlg.setHeaderText("Rename '" + current + "'");
+        dlg.setContentText("New name:");
+
+        dlg.showAndWait().ifPresent(newName -> {
+            if (newName.isBlank() || newName.strip().equals(current)) return;
+            try {
+                Path newPath = fs.resolveSafe(target.getParent() != null
+                        ? target.getParent() : fs.getWorkspaceRoot(), newName.strip());
+                fs.renameFile(target, newPath);
+                refresh();
+            } catch (SecurityViolationException ex) {
+                showError("Security Error", ex.getMessage());
+            } catch (IOException ex) {
+                showError("Rename Error", ex.getMessage());
+            }
+        });
+    }
+
+    private void promptDelete(Path target) {
+        String name = target.getFileName().toString();
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                "Permanently delete '" + name + "'?  This cannot be undone.",
+                ButtonType.YES, ButtonType.CANCEL);
+        confirm.setTitle("Delete File");
+        confirm.setHeaderText(null);
+
+        confirm.showAndWait().ifPresent(btn -> {
+            if (btn == ButtonType.YES) {
+                try {
+                    fs.deleteFile(target);
                     refresh();
-                    editorTabPane.openFile(targetFile);
+                } catch (SecurityViolationException ex) {
+                    showError("Security Error", ex.getMessage());
                 } catch (IOException ex) {
-                    Alert alert = new Alert(Alert.AlertType.ERROR, "Failed to create file: " + ex.getMessage());
-                    alert.show();
+                    showError("Delete Error", ex.getMessage());
                 }
             }
         });
     }
+
+    // ── Private: utilities ────────────────────────────────────────────────────
+
+    private void updateWorkspaceLabel() {
+        Path root = fs.getWorkspaceRoot();
+        String name = root.getFileName() != null ? root.getFileName().toString() : root.toString();
+        workspaceLabel.setText("EXPLORER: " + name.toUpperCase());
+    }
+
+    /** Returns an appropriate emoji icon for the given path. */
+    private static String fileIcon(Path path) {
+        if (Files.isDirectory(path)) return "📁";
+        String name = path.getFileName().toString().toLowerCase();
+        if (name.endsWith(".java"))  return "☕";
+        if (name.endsWith(".py"))   return "🐍";
+        if (name.endsWith(".js") || name.endsWith(".ts")) return "📜";
+        if (name.endsWith(".cpp") || name.endsWith(".c") || name.endsWith(".cc")) return "⚙";
+        if (name.endsWith(".rs"))   return "🦀";
+        if (name.endsWith(".go"))   return "🐹";
+        if (name.endsWith(".md"))   return "📝";
+        if (name.endsWith(".json") || name.endsWith(".xml") || name.endsWith(".yaml")
+                || name.endsWith(".yml")) return "📋";
+        if (name.endsWith(".css"))  return "🎨";
+        if (name.endsWith(".sh") || name.endsWith(".bat")) return "💻";
+        return "📄";
+    }
+
+    private static String shortenPath(Path path) {
+        return path.getFileName() != null ? path.getFileName().toString() : path.toString();
+    }
+
+    private static Button iconButton(String label, String styleClass, String tooltip) {
+        Button btn = new Button(label);
+        btn.getStyleClass().add(styleClass);
+        btn.setTooltip(new Tooltip(tooltip));
+        return btn;
+    }
+
+    private void showError(String title, String message) {
+        Alert alert = new Alert(Alert.AlertType.ERROR, message, ButtonType.OK);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.show();
+    }
+
 }

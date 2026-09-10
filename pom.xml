@@ -32,6 +32,13 @@
             <version>${javafx.version}</version>
         </dependency>
 
+        <!-- RichTextFX for Code Area Syntax Highlighting -->
+        <dependency>
+            <groupId>org.fxmisc.richtext</groupId>
+            <artifactId>richtextfx</artifactId>
+            <version>0.11.0</version>
+        </dependency>
+
         <!-- JSON Parser for languages.json -->
         <dependency>
             <groupId>com.google.code.gson</groupId>

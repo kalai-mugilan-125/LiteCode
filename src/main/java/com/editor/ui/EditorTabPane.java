@@ -1,253 +1,288 @@
 package com.editor.ui;
 
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
+import com.editor.core.EditorContext;
+import com.editor.core.EditorEvent;
+import com.editor.model.FileEditorModel;
+import com.editor.security.SecureFileSystem;
+import com.editor.security.SecurityViolationException;
+import com.editor.syntax.UniversalSyntaxHighlighter;
+import javafx.application.Platform;
 import javafx.scene.control.*;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import org.fxmisc.flowless.VirtualizedScrollPane;
+import org.fxmisc.richtext.CodeArea;
+import org.fxmisc.richtext.LineNumberFactory;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
+import java.time.Duration;
+import java.util.*;
+import java.util.logging.Logger;
 
-public class EditorTabPane extends TabPane {
+/**
+ * Multi-tab code editor pane.
+ *
+ * <h3>OOP responsibilities:</h3>
+ * <ul>
+ *   <li>Manages the lifecycle of {@link FileEditorModel} objects (data)</li>
+ *   <li>Creates and owns the {@link CodeArea} widgets (view)</li>
+ *   <li>Uses {@link SecureFileSystem} for all file I/O</li>
+ *   <li>Publishes events via {@link com.editor.core.EventBus}</li>
+ * </ul>
+ *
+ * <p>This class never does raw {@code Files.readString} or {@code Files.writeString}
+ * — every I/O operation goes through the secure file system.
+ */
+public final class EditorTabPane extends TabPane {
 
-    public static class FileEditor {
-        public Path path;
-        public String title;
-        public TextArea textArea;
-        public TextArea lineNumbers;
-        public boolean isDirty;
-        public String originalContent;
-        public Tab tab;
+    private static final Logger LOG = Logger.getLogger(EditorTabPane.class.getName());
 
-        public FileEditor(Path path, String title) {
-            this.path = path;
-            this.title = title;
-            this.isDirty = false;
-        }
-    }
+    /** Associates each JavaFX Tab with its corresponding data model. */
+    private final Map<Tab, FileEditorModel> modelMap = new LinkedHashMap<>();
 
-    private final Map<Tab, FileEditor> editorMap = new HashMap<>();
-    private int untitledCount = 1;
-    private BiConsumer<Integer, Integer> cursorListener;
-    private Consumer<Path> activeFileListener;
+    private final EditorContext ctx;
+    private final SecureFileSystem fs;
+    private int untitledCounter = 1;
 
-    public EditorTabPane() {
+    // ── Constructor ───────────────────────────────────────────────────────────
+
+    public EditorTabPane(EditorContext ctx) {
+        this.ctx = ctx;
+        this.fs  = ctx.getFileSystem();
+
         setTabClosingPolicy(TabClosingPolicy.ALL_TABS);
 
-        getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
-            if (newTab != null && editorMap.containsKey(newTab)) {
-                FileEditor fe = editorMap.get(newTab);
-                if (activeFileListener != null) {
-                    activeFileListener.accept(fe.path);
-                }
-                updateCursorPos(fe.textArea);
-            } else if (activeFileListener != null) {
-                activeFileListener.accept(null);
+        // Publish active-file-changed events when the selected tab changes
+        getSelectionModel().selectedItemProperty().addListener((obs, old, now) -> {
+            if (now != null && modelMap.containsKey(now)) {
+                FileEditorModel model = modelMap.get(now);
+                ctx.getEventBus().publish(EditorEvent.ACTIVE_FILE_CHANGED, model.getFilePath());
+                ctx.getEventBus().publish(EditorEvent.LANGUAGE_CHANGED,
+                        ctx.getLanguageCommandMap().getLanguageName(
+                                model.getFilePath() != null ? model.getFilePath().toFile() : null));
+            } else {
+                ctx.getEventBus().publish(EditorEvent.ACTIVE_FILE_CHANGED, null);
+                ctx.getEventBus().publish(EditorEvent.LANGUAGE_CHANGED, "Plain Text");
             }
         });
     }
 
-    public void setCursorListener(BiConsumer<Integer, Integer> listener) {
-        this.cursorListener = listener;
-    }
+    // ── Public API ────────────────────────────────────────────────────────────
 
-    public void setActiveFileListener(Consumer<Path> listener) {
-        this.activeFileListener = listener;
-    }
-
+    /**
+     * Opens a file in a new tab, or focuses its existing tab if already open.
+     *
+     * <p>All file reading is delegated to {@link SecureFileSystem#readFile}.
+     *
+     * @param path the file path to open
+     */
     public void openFile(Path path) {
         Path canonical = path.toAbsolutePath().normalize();
 
-        // Check if already open
-        for (Map.Entry<Tab, FileEditor> entry : editorMap.entrySet()) {
-            if (canonical.equals(entry.getValue().path)) {
+        // Focus existing tab if the file is already open
+        for (Map.Entry<Tab, FileEditorModel> entry : modelMap.entrySet()) {
+            if (entry.getValue().matchesPath(canonical)) {
                 getSelectionModel().select(entry.getKey());
                 return;
             }
         }
 
         try {
-            String content = Files.readString(canonical, StandardCharsets.UTF_8);
-            FileEditor fe = new FileEditor(canonical, canonical.getFileName().toString());
-            fe.originalContent = content;
-
-            Tab tab = createTab(fe, content);
-            editorMap.put(tab, fe);
-            getTabs().add(tab);
-            getSelectionModel().select(tab);
-        } catch (IOException e) {
-            Alert alert = new Alert(Alert.AlertType.ERROR, "Failed to read file: " + e.getMessage());
-            alert.show();
+            String content = fs.readFile(canonical);
+            FileEditorModel model = new FileEditorModel(canonical,
+                    canonical.getFileName().toString(), content);
+            createAndAddTab(model, content);
+            ctx.getEventBus().publish(EditorEvent.FILE_OPENED, canonical);
+        } catch (SecurityViolationException ex) {
+            showError("Security Error", "Access denied:\n" + ex.getMessage());
+        } catch (IOException ex) {
+            showError("Read Error", "Failed to read file:\n" + ex.getMessage());
         }
     }
 
+    /** Creates a new unsaved buffer tab with default text. */
     public void newFile() {
-        String title = "Untitled-" + (untitledCount++);
-        FileEditor fe = new FileEditor(null, title);
-        fe.originalContent = "";
-
-        Tab tab = createTab(fe, "");
-        editorMap.put(tab, fe);
-        getTabs().add(tab);
-        getSelectionModel().select(tab);
+        String name  = "Untitled-" + (untitledCounter++);
+        FileEditorModel model = new FileEditorModel(name);
+        createAndAddTab(model, "");
     }
 
-    private Tab createTab(FileEditor fe, String initialText) {
-        Tab tab = new Tab(fe.title);
-        fe.tab = tab;
+    /**
+     * Saves the currently active file. If the file is untitled, prompts for a name.
+     *
+     * @return {@code true} if the file was saved successfully
+     */
+    public boolean saveActiveFile() {
+        Tab active = getSelectionModel().getSelectedItem();
+        if (active == null || !modelMap.containsKey(active)) return false;
+        return saveFile(modelMap.get(active));
+    }
 
-        // Line numbers gutter
-        TextArea lineGutter = new TextArea();
-        lineGutter.getStyleClass().addAll("line-numbers");
-        lineGutter.setEditable(false);
-        lineGutter.setFocusTraversable(false);
-        lineGutter.setPrefWidth(50);
-        lineGutter.setMinWidth(45);
-        lineGutter.setMaxWidth(80);
+    /**
+     * Saves a specific file editor model to disk via the secure file system.
+     *
+     * @param model the model whose content to save
+     * @return {@code true} if saved successfully
+     */
+    public boolean saveFile(FileEditorModel model) {
+        if (model == null) return false;
 
-        // Code area
-        TextArea codeArea = new TextArea(initialText);
-        codeArea.getStyleClass().add("code-editor");
-        codeArea.setWrapText(false);
-        HBox.setHgrow(codeArea, Priority.ALWAYS);
+        // If untitled, prompt for a file name
+        if (model.getFilePath() == null) {
+            TextInputDialog dlg = new TextInputDialog("Main.java");
+            dlg.setTitle("Save File");
+            dlg.setHeaderText("Enter file name");
+            dlg.setContentText("File name:");
+            Optional<String> result = dlg.showAndWait();
+            if (result.isEmpty() || result.get().trim().isEmpty()) return false;
 
-        fe.textArea = codeArea;
-        fe.lineNumbers = lineGutter;
-
-        // Update line numbers on text change
-        updateLineNumbers(lineGutter, initialText);
-
-        codeArea.textProperty().addListener((obs, oldVal, newVal) -> {
-            updateLineNumbers(lineGutter, newVal);
-            if (!fe.isDirty && !newVal.equals(fe.originalContent)) {
-                fe.isDirty = true;
-                tab.setText(fe.title + " *");
-            } else if (fe.isDirty && newVal.equals(fe.originalContent)) {
-                fe.isDirty = false;
-                tab.setText(fe.title);
+            try {
+                Path target = fs.resolveSafe(fs.getWorkspaceRoot(), result.get().trim());
+                doSave(model, target);
+            } catch (SecurityViolationException ex) {
+                showError("Security Error", ex.getMessage());
+                return false;
+            } catch (IOException ex) {
+                showError("Save Error", ex.getMessage());
+                return false;
             }
-        });
+        } else {
+            try {
+                doSave(model, model.getFilePath());
+            } catch (IOException ex) {
+                showError("Save Error", ex.getMessage());
+                return false;
+            }
+        }
+        return true;
+    }
 
-        // Sync scrolling
-        codeArea.scrollTopProperty().addListener((obs, oldVal, newVal) -> {
-            lineGutter.setScrollTop(newVal.doubleValue());
-        });
+    /** Returns the file path of the currently active editor, or {@code null}. */
+    public Path getActiveFilePath() {
+        Tab active = getSelectionModel().getSelectedItem();
+        if (active != null && modelMap.containsKey(active)) {
+            return modelMap.get(active).getFilePath();
+        }
+        return null;
+    }
 
-        // Cursor line & col listener
-        codeArea.caretPositionProperty().addListener((obs, oldVal, newVal) -> {
-            updateCursorPos(codeArea);
-        });
+    // ── Private: tab creation ─────────────────────────────────────────────────
 
-        HBox editorBox = new HBox(0, lineGutter, codeArea);
-        VBox.setVgrow(editorBox, Priority.ALWAYS);
-        tab.setContent(editorBox);
+    private void createAndAddTab(FileEditorModel model, String initialText) {
+        Tab tab = new Tab(model.getTabLabel());
+        model.setContent(initialText);   // sync model content
 
+        CodeArea codeArea = buildCodeArea(model, tab);
+
+        VirtualizedScrollPane<CodeArea> scrollPane = new VirtualizedScrollPane<>(codeArea);
+        VBox.setVgrow(scrollPane, Priority.ALWAYS);
+        tab.setContent(scrollPane);
+
+        // Hook tab close behavior
         tab.setOnCloseRequest(e -> {
-            if (fe.isDirty) {
+            if (model.isDirty()) {
                 Alert alert = new Alert(Alert.AlertType.CONFIRMATION,
-                        "Save changes to " + fe.title + " before closing?",
+                        "Save changes to '" + model.getDisplayName() + "' before closing?",
                         ButtonType.YES, ButtonType.NO, ButtonType.CANCEL);
                 alert.setTitle("Unsaved Changes");
-                alert.setHeaderText(null);
-                alert.showAndWait().ifPresent(res -> {
-                    if (res == ButtonType.YES) {
-                        saveFile(fe);
-                    } else if (res == ButtonType.CANCEL) {
-                        e.consume();
-                    }
+                alert.showAndWait().ifPresent(btn -> {
+                    if (btn == ButtonType.YES) saveFile(model);
+                    else if (btn == ButtonType.CANCEL) e.consume();
                 });
             }
         });
 
-        tab.setOnClosed(e -> editorMap.remove(tab));
+        tab.setOnClosed(e -> {
+            modelMap.remove(tab);
+            ctx.getEventBus().publish(EditorEvent.FILE_CLOSED, model.getFilePath());
+        });
 
-        return tab;
-    }
+        modelMap.put(tab, model);
+        getTabs().add(tab);
+        getSelectionModel().select(tab);
 
-    private void updateLineNumbers(TextArea gutter, String text) {
-        int lines = 1;
-        for (int i = 0; i < text.length(); i++) {
-            if (text.charAt(i) == '\n') lines++;
-        }
-        StringBuilder sb = new StringBuilder();
-        for (int i = 1; i <= lines; i++) {
-            sb.append(i).append("\n");
-        }
-        gutter.setText(sb.toString());
-    }
-
-    private void updateCursorPos(TextArea textArea) {
-        if (cursorListener == null || textArea == null) return;
-        int caret = textArea.getCaretPosition();
-        String text = textArea.getText();
-
-        int line = 1;
-        int col = 1;
-        int lastNewLine = -1;
-
-        for (int i = 0; i < caret && i < text.length(); i++) {
-            if (text.charAt(i) == '\n') {
-                line++;
-                lastNewLine = i;
+        // Trigger initial highlighting on FX thread after layout
+        Platform.runLater(() -> {
+            if (codeArea.getLength() > 0) {
+                try {
+                    codeArea.setStyleSpans(0,
+                            UniversalSyntaxHighlighter.INSTANCE.computeHighlighting(codeArea.getText()));
+                } catch (Exception ignored) {}
             }
-        }
-        col = caret - lastNewLine;
-        cursorListener.accept(line, col);
+        });
     }
 
-    public boolean saveActiveFile() {
-        Tab activeTab = getSelectionModel().getSelectedItem();
-        if (activeTab != null && editorMap.containsKey(activeTab)) {
-            return saveFile(editorMap.get(activeTab));
-        }
-        return false;
+    private CodeArea buildCodeArea(FileEditorModel model, Tab tab) {
+        CodeArea codeArea = new CodeArea();
+        codeArea.getStyleClass().add("code-area");
+        codeArea.setParagraphGraphicFactory(LineNumberFactory.get(codeArea));
+
+        // Suppress initial dirty-marking by loading text directly
+        codeArea.replaceText(0, 0, model.getContent());
+        codeArea.moveTo(0);
+
+        // ── Async syntax highlighting ──────────────────────────────────────────
+        codeArea.multiPlainChanges()
+                .successionEnds(Duration.ofMillis(60))
+                .subscribe(ignore -> {
+                    String text = codeArea.getText();
+                    try {
+                        codeArea.setStyleSpans(0,
+                                UniversalSyntaxHighlighter.INSTANCE.computeHighlighting(text));
+                    } catch (Exception ex) {
+                        LOG.warning("[EditorTabPane] Highlight error: " + ex.getMessage());
+                    }
+                });
+
+        // ── Dirty tracking ─────────────────────────────────────────────────────
+        codeArea.textProperty().addListener((obs, old, now) -> {
+            model.setContent(now);
+            tab.setText(model.getTabLabel());
+            ctx.getEventBus().publish(EditorEvent.DIRTY_STATE_CHANGED, model.isDirty());
+        });
+
+        // ── Cursor tracking ────────────────────────────────────────────────────
+        codeArea.currentParagraphProperty().addListener((obs, old, now) -> emitCursor(codeArea));
+        codeArea.caretColumnProperty().addListener((obs, old, now) -> emitCursor(codeArea));
+
+        return codeArea;
     }
 
-    public boolean saveFile(FileEditor fe) {
-        if (fe == null) return false;
+    // ── Private: save helper ──────────────────────────────────────────────────
 
-        if (fe.path == null) {
-            // Untitled file - ask for path
-            TextInputDialog dialog = new TextInputDialog("Main.java");
-            dialog.setTitle("Save File");
-            dialog.setHeaderText("Specify file name to save in current directory");
-            dialog.setContentText("Filename:");
-            var res = dialog.showAndWait();
-            if (res.isPresent() && !res.get().trim().isEmpty()) {
-                fe.path = Path.of(res.get().trim()).toAbsolutePath().normalize();
-                fe.title = fe.path.getFileName().toString();
-            } else {
-                return false;
-            }
-        }
+    private void doSave(FileEditorModel model, Path target) throws IOException {
+        String content = model.getContent();
+        fs.writeFileAtomic(target, content);
+        model.markSaved(target, content);
 
-        try {
-            String content = fe.textArea.getText();
-            Files.writeString(fe.path, content, StandardCharsets.UTF_8);
-            fe.originalContent = content;
-            fe.isDirty = false;
-            fe.tab.setText(fe.title);
-            return true;
-        } catch (IOException e) {
-            Alert alert = new Alert(Alert.AlertType.ERROR, "Failed to save file: " + e.getMessage());
-            alert.show();
-            return false;
-        }
+        // Update tab label
+        Tab tab = findTab(model);
+        if (tab != null) tab.setText(model.getTabLabel());
+
+        ctx.getEventBus().publish(EditorEvent.FILE_SAVED, target);
+        LOG.info("[EditorTabPane] Saved: " + target);
     }
 
-    public Path getActiveFilePath() {
-        Tab activeTab = getSelectionModel().getSelectedItem();
-        if (activeTab != null && editorMap.containsKey(activeTab)) {
-            return editorMap.get(activeTab).path;
-        }
-        return null;
+    // ── Private utilities ─────────────────────────────────────────────────────
+
+    private void emitCursor(CodeArea codeArea) {
+        int line = codeArea.getCurrentParagraph() + 1;
+        int col  = codeArea.getCaretColumn() + 1;
+        ctx.getEventBus().publish(EditorEvent.CURSOR_MOVED, new int[]{line, col});
+    }
+
+    private Tab findTab(FileEditorModel model) {
+        return modelMap.entrySet().stream()
+                .filter(e -> e.getValue() == model)
+                .map(Map.Entry::getKey)
+                .findFirst().orElse(null);
+    }
+
+    private void showError(String title, String message) {
+        Alert alert = new Alert(Alert.AlertType.ERROR, message, ButtonType.OK);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.show();
     }
 }

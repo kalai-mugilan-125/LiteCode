@@ -1,59 +1,72 @@
 package com.editor.ui;
 
-import javafx.animation.Animation;
-import javafx.animation.KeyFrame;
-import javafx.animation.Timeline;
+import com.editor.core.EditorContext;
+import com.editor.core.EditorEvent;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.util.Duration;
 
-public class StatusBar extends HBox {
+/**
+ * Bottom status bar that observes {@link EditorEvent} changes via the {@link com.editor.core.EventBus}.
+ *
+ * <h3>Displays:</h3>
+ * <ul>
+ *   <li>Cursor position (line:column)</li>
+ *   <li>Active language name</li>
+ *   <li>Dirty (unsaved) indicator</li>
+ *   <li>Application branding</li>
+ * </ul>
+ */
+public final class StatusBar extends HBox {
 
-    private final Label leftLabel;
-    private final Label positionLabel;
-    private final Label encodingLabel;
+    private final Label cursorLabel;
     private final Label languageLabel;
-    private final Label memoryLabel;
+    private final Label dirtyLabel;
 
-    public StatusBar() {
+    public StatusBar(EditorContext ctx) {
         setAlignment(Pos.CENTER_LEFT);
-        setSpacing(12);
+        setPadding(new Insets(2, 10, 2, 10));
+        setSpacing(16);
         getStyleClass().add("status-bar");
-        setMinHeight(24);
-        setPrefHeight(24);
 
-        leftLabel = new Label("LiteCode (JavaFX)  |  No-AI Mode: ACTIVE");
-        HBox.setHgrow(leftLabel, Priority.ALWAYS);
+        // Left side: app name + dirty indicator
+        Label appLabel = new Label("LiteCode");
+        appLabel.getStyleClass().add("status-app-label");
 
-        positionLabel = new Label("Ln 1, Col 1");
-        encodingLabel = new Label("UTF-8");
+        dirtyLabel = new Label("");
+        dirtyLabel.getStyleClass().add("status-dirty-label");
+
+        HBox leftBox = new HBox(8, appLabel, dirtyLabel);
+        leftBox.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(leftBox, Priority.ALWAYS);
+
+        // Right side: language + cursor
         languageLabel = new Label("Plain Text");
-        memoryLabel = new Label("RAM: -- MB");
+        languageLabel.getStyleClass().add("status-language-label");
 
-        getChildren().addAll(leftLabel, positionLabel, encodingLabel, languageLabel, memoryLabel);
+        cursorLabel = new Label("Ln 1, Col 1");
+        cursorLabel.getStyleClass().add("status-cursor-label");
 
-        // Memory tracker update timer (every 1.5 seconds)
-        Timeline memoryTimeline = new Timeline(new KeyFrame(Duration.seconds(1.5), e -> updateMemory()));
-        memoryTimeline.setCycleCount(Animation.INDEFINITE);
-        memoryTimeline.play();
+        HBox rightBox = new HBox(12, languageLabel, cursorLabel);
+        rightBox.setAlignment(Pos.CENTER_RIGHT);
 
-        updateMemory();
-    }
+        getChildren().addAll(leftBox, rightBox);
 
-    public void setCursorPosition(int line, int col) {
-        positionLabel.setText("Ln " + line + ", Col " + col);
-    }
+        // ── EventBus subscriptions ────────────────────────────────────────────
+        ctx.getEventBus().subscribe(EditorEvent.CURSOR_MOVED, (int[] pos) -> {
+            cursorLabel.setText("Ln " + pos[0] + ", Col " + pos[1]);
+        });
 
-    public void setLanguage(String lang) {
-        languageLabel.setText(lang);
-    }
+        ctx.getEventBus().subscribe(EditorEvent.LANGUAGE_CHANGED, (String lang) -> {
+            languageLabel.setText(lang != null ? lang : "Plain Text");
+        });
 
-    private void updateMemory() {
-        Runtime rt = Runtime.getRuntime();
-        long usedBytes = rt.totalMemory() - rt.freeMemory();
-        double usedMB = usedBytes / (1024.0 * 1024.0);
-        memoryLabel.setText(String.format("RAM: %.1f MB", usedMB));
+        ctx.getEventBus().subscribe(EditorEvent.DIRTY_STATE_CHANGED, (Boolean dirty) -> {
+            dirtyLabel.setText(Boolean.TRUE.equals(dirty) ? "●" : "");
+            dirtyLabel.setStyle(Boolean.TRUE.equals(dirty)
+                    ? "-fx-text-fill: #fbbf24;" : "");
+        });
     }
 }
