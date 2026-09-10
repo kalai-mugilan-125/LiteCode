@@ -52,19 +52,48 @@
 }
 
 .menu-item {
-    -fx-text-fill:        #24292f;
     -fx-background-color: transparent;
     -fx-padding:          4px 12px;
 }
 
+.menu-item .label,
+.menu-item > .label,
+.menu-item > .left-container > .label,
+.menu-item > .right-container > .label,
+.menu-item .accelerator-text {
+    -fx-text-fill: #24292f;
+}
+
 .menu-item:hover,
-.menu-item:focused {
+.menu-item:focused,
+.menu-item:armed {
     -fx-background-color: #0969da;
 }
 
 .menu-item:hover .label,
-.menu-item:focused .label {
+.menu-item:focused .label,
+.menu-item:armed .label,
+.menu-item:hover .accelerator-text,
+.menu-item:focused .accelerator-text,
+.menu-item:armed .accelerator-text {
     -fx-text-fill: #ffffff;
+}
+
+.context-menu .separator .line {
+    -fx-border-color: #e1e4e8 transparent transparent transparent;
+    -fx-border-width: 1px;
+}
+
+.radio-menu-item:checked .radio,
+.check-menu-item:checked .check {
+    -fx-background-color: #24292f;
+}
+
+.radio-menu-item:focused:checked .radio,
+.check-menu-item:focused:checked .check,
+.radio-menu-item:hover:checked .radio,
+.check-menu-item:hover:checked .check {
+    -fx-background-color: #ffffff;
 }
 
 /* ── Split Panes ────────────────────────────────────────────────────────────── */
