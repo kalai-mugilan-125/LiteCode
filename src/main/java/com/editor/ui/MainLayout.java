@@ -106,13 +106,16 @@ public final class MainLayout extends BorderPane {
         MenuItem save = menuItem("Save", KeyCode.S, KeyCombination.CONTROL_DOWN,
                 () -> editorTabPane.saveActiveFile());
 
+        MenuItem closeFile = menuItem("Close File", KeyCode.W, KeyCombination.CONTROL_DOWN,
+                () -> editorTabPane.closeActiveTab());
+
         MenuItem exit = menuItem("Exit", null, null, () -> {
             shutdown();
             Platform.exit();
         });
 
         fileMenu.getItems().addAll(newFile, openFile, openFolder,
-                new SeparatorMenuItem(), save, new SeparatorMenuItem(), exit);
+                new SeparatorMenuItem(), save, closeFile, new SeparatorMenuItem(), exit);
 
         // ── Edit menu ─────────────────────────────────────────────────────────
         Menu editMenu = new Menu("_Edit");
@@ -166,6 +169,9 @@ public final class MainLayout extends BorderPane {
                 event.consume();
             } else if (event.isControlDown() && event.getCode() == KeyCode.T) {
                 ThemeManager.toggleTheme(getScene());
+                event.consume();
+            } else if (event.isControlDown() && event.getCode() == KeyCode.W) {
+                editorTabPane.closeActiveTab();
                 event.consume();
             }
         });

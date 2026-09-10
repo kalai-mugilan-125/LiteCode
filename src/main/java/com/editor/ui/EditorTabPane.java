@@ -124,6 +124,27 @@ public final class EditorTabPane extends TabPane {
     }
 
     /**
+     * Closes the currently active tab (invoked by Ctrl+W or File -> Close File).
+     */
+    public void closeActiveTab() {
+        Tab active = getSelectionModel().getSelectedItem();
+        if (active != null) {
+            if (active.getOnCloseRequest() != null) {
+                javafx.event.Event event = new javafx.event.Event(Tab.TAB_CLOSE_REQUEST_EVENT);
+                active.getOnCloseRequest().handle(event);
+                if (event.isConsumed()) {
+                    return; // Cancelled by user
+                }
+            }
+            if (active.getOnClosed() != null) {
+                active.getOnClosed().handle(new javafx.event.Event(Tab.CLOSED_EVENT));
+            }
+            getTabs().remove(active);
+        }
+    }
+
+
+    /**
      * Saves a specific file editor model to disk via the secure file system.
      *
      * @param model the model whose content to save

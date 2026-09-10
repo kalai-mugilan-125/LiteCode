@@ -23,14 +23,24 @@
 }
 
 .menu-bar .menu-button {
-    -fx-text-fill:         #24292f;
     -fx-background-color:  transparent;
     -fx-padding:           4px 10px;
 }
 
+.menu-bar .menu-button .label {
+    -fx-text-fill:         #24292f;
+}
+
 .menu-bar .menu-button:hover,
-.menu-bar .menu-button:showing {
-    -fx-background-color: #eaeef2;
+.menu-bar .menu-button:showing,
+.menu-bar .menu-button:focused {
+    -fx-background-color: #0969da;
+}
+
+.menu-bar .menu-button:hover .label,
+.menu-bar .menu-button:showing .label,
+.menu-bar .menu-button:focused .label {
+    -fx-text-fill: #ffffff;
 }
 
 .context-menu {
@@ -164,7 +174,7 @@
     -fx-font-weight: bold;
 }
 
-/* Tab Close Button - Maximum specificity so JavaFX Modena cannot override with white */
+/* Tab Close Button - Filled X polygon with thickness and size */
 .tab-pane *.tab-header-area *.headers-region *.tab *.tab-close-button,
 .tab-pane *.tab-header-area *.headers-region *.tab:selected *.tab-close-button,
 .tab-pane .tab-header-area .headers-region .tab:selected .tab-close-button,
@@ -174,10 +184,20 @@
 .tab:selected .tab-close-button,
 .tab .tab-close-button,
 .tab-close-button {
-    -fx-background-color: #24292f;
-    -fx-shape: "M 0,0 L 7,7 M 7,0 L 0,7";
-    -fx-scale-shape: false;
+    -fx-shape: "M 0 1.5 L 1.5 0 L 5 3.5 L 8.5 0 L 10 1.5 L 6.5 5 L 10 8.5 L 8.5 10 L 5 6.5 L 1.5 10 L 0 8.5 L 3.5 5 Z";
+    -fx-scale-shape: true;
+    -fx-background-color: #57606a;
+    -fx-pref-width: 9px;
+    -fx-pref-height: 9px;
+    -fx-min-width: 9px;
+    -fx-min-height: 9px;
     -fx-cursor: hand;
+}
+
+.tab-pane *.tab-header-area *.headers-region *.tab:selected *.tab-close-button,
+.tab-pane .tab:selected .tab-close-button,
+.tab:selected .tab-close-button {
+    -fx-background-color: #24292f;
 }
 
 .tab-pane *.tab-header-area *.headers-region *.tab:hover *.tab-close-button,

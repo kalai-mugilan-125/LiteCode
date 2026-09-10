@@ -147,7 +147,27 @@
 }
 
 .tab .tab-close-button {
+    -fx-shape: "M 0 1.5 L 1.5 0 L 5 3.5 L 8.5 0 L 10 1.5 L 6.5 5 L 10 8.5 L 8.5 10 L 5 6.5 L 1.5 10 L 0 8.5 L 3.5 5 Z";
+    -fx-scale-shape: true;
     -fx-background-color: #888888;
+    -fx-pref-width: 9px;
+    -fx-pref-height: 9px;
+    -fx-min-width: 9px;
+    -fx-min-height: 9px;
+    -fx-cursor: hand;
+}
+
+.tab:selected .tab-close-button {
+    -fx-background-color: #cccccc;
+}
+
+.tab:hover .tab-close-button {
+    -fx-background-color: #cccccc;
+}
+
+.tab-close-button:hover,
+.tab .tab-close-button:hover {
+    -fx-background-color: #f85149;
 }
 
 /* ── Code Editor (CodeArea / RichTextFX) ────────────────────────────────────── */
