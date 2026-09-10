@@ -651,3 +651,66 @@
     -fx-font-weight: normal;
 }
 
+/* ── Welcome / Entry Point View ───────────────────────────────────────────── */
+.welcome-view {
+    -fx-background-color: #ffffff;
+}
+
+.welcome-title {
+    -fx-font-size: 32px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #0969da;
+    -fx-font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.welcome-subtitle {
+    -fx-font-size: 14px;
+    -fx-text-fill: #57606a;
+}
+
+.welcome-section-heading {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1f2328;
+    -fx-padding: 0 0 6px 0;
+}
+
+.welcome-action-button {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #d0d7de;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-padding: 10px 14px;
+    -fx-cursor: hand;
+}
+
+.welcome-action-button:hover {
+    -fx-background-color: #f3f4f6;
+    -fx-border-color: #0969da;
+}
+
+.welcome-action-title {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #0969da;
+}
+
+.welcome-action-desc {
+    -fx-font-size: 12px;
+    -fx-text-fill: #57606a;
+}
+
+.welcome-shortcut-label {
+    -fx-font-size: 13px;
+    -fx-text-fill: #24292f;
+}
+
+.welcome-shortcut-badge {
+    -fx-background-color: #eaeef2;
+    -fx-text-fill: #0969da;
+    -fx-font-family: "Consolas", monospace;
+    -fx-font-size: 11px;
+    -fx-padding: 2px 7px;
+    -fx-background-radius: 4px;
+}
+

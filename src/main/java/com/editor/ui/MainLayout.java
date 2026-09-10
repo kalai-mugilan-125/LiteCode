@@ -52,6 +52,7 @@ public final class MainLayout extends BorderPane {
 
         this.editorTabPane = new EditorTabPane(ctx);
         this.fileTreePanel = new FileTreePanel(ctx, editorTabPane);
+        this.fileTreePanel.setOnOpenFolderAction(this::openFolderDialog);
         this.terminalPanel = new TerminalPanel(ctx, editorTabPane);
         this.statusBar     = new StatusBar(ctx);
 
@@ -77,8 +78,8 @@ public final class MainLayout extends BorderPane {
         // ── Global keyboard shortcuts ─────────────────────────────────────────
         registerShortcuts();
 
-        // Open an initial untitled buffer
-        editorTabPane.newFile();
+        // Open VS Code-style Welcome / Entry Point tab on launch
+        editorTabPane.openWelcomeTab(this::openFileDialog, this::openFolderDialog, () -> editorTabPane.newFile());
     }
 
     // ── Menu bar ──────────────────────────────────────────────────────────────
@@ -98,6 +99,9 @@ public final class MainLayout extends BorderPane {
         MenuItem openFolder = menuItem("Open Folder...", null, null,
                 this::openFolderDialog);
 
+        MenuItem welcomePage = menuItem("Welcome Page", null, null,
+                () -> editorTabPane.openWelcomeTab(this::openFileDialog, this::openFolderDialog, () -> editorTabPane.newFile()));
+
         MenuItem save = menuItem("Save", KeyCode.S, KeyCombination.CONTROL_DOWN,
                 () -> editorTabPane.saveActiveFile());
 
@@ -109,7 +113,7 @@ public final class MainLayout extends BorderPane {
             Platform.exit();
         });
 
-        fileMenu.getItems().addAll(newFile, openFile, openFolder,
+        fileMenu.getItems().addAll(newFile, openFile, openFolder, welcomePage,
                 new SeparatorMenuItem(), save, closeFile, new SeparatorMenuItem(), exit);
 
         // ── Edit menu ─────────────────────────────────────────────────────────
@@ -147,8 +151,10 @@ public final class MainLayout extends BorderPane {
 
         // ── Help menu ─────────────────────────────────────────────────────────
         Menu helpMenu = new Menu("_Help");
+        MenuItem helpWelcome = menuItem("Welcome", null, null,
+                () -> editorTabPane.openWelcomeTab(this::openFileDialog, this::openFolderDialog, () -> editorTabPane.newFile()));
         MenuItem about = menuItem("About LiteCode", null, null, this::showAbout);
-        helpMenu.getItems().add(about);
+        helpMenu.getItems().addAll(helpWelcome, about);
 
         bar.getMenus().addAll(fileMenu, editMenu, viewMenu, runMenu, helpMenu);
         return bar;

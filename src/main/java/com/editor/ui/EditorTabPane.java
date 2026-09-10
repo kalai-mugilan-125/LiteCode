@@ -105,6 +105,21 @@ public final class EditorTabPane extends TabPane {
         }
     }
 
+    /** Opens the VS Code-style Welcome / Entry Point tab. */
+    public void openWelcomeTab(Runnable onOpenFile, Runnable onOpenFolder, Runnable onNewFile) {
+        for (Tab tab : getTabs()) {
+            if ("Welcome".equals(tab.getText())) {
+                getSelectionModel().select(tab);
+                return;
+            }
+        }
+
+        Tab welcomeTab = new Tab("Welcome");
+        welcomeTab.setContent(new WelcomeView(onOpenFile, onOpenFolder, onNewFile));
+        getTabs().add(0, welcomeTab);
+        getSelectionModel().select(welcomeTab);
+    }
+
     /** Creates a new unsaved buffer tab with default text. */
     public void newFile() {
         String name  = "Untitled-" + (untitledCounter++);

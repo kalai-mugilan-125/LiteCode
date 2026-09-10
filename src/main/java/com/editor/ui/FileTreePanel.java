@@ -48,6 +48,9 @@ public final class FileTreePanel extends VBox {
 
     private final TreeView<Path> treeView;
     private final Label workspaceLabel;
+    private final VBox noFolderBox;
+    private boolean folderOpened = false;
+    private Runnable onOpenFolderAction;
 
     // ── Constructor ───────────────────────────────────────────────────────────
 
@@ -62,17 +65,22 @@ public final class FileTreePanel extends VBox {
         setMinWidth(160);
 
         // ── Header ────────────────────────────────────────────────────────────
-        workspaceLabel = new Label();
+        workspaceLabel = new Label("EXPLORER");
         workspaceLabel.getStyleClass().add("explorer-title");
         HBox.setHgrow(workspaceLabel, Priority.ALWAYS);
 
         Button newFileBtn = iconButton("+", "btn-secondary", "New File");
         newFileBtn.setId("tree-new-file-btn");
-        newFileBtn.setOnAction(e -> promptCreate(fs.getWorkspaceRoot(), false));
+        newFileBtn.setOnAction(e -> {
+            if (folderOpened) promptCreate(fs.getWorkspaceRoot(), false);
+            else editorTabPane.newFile();
+        });
 
         Button newDirBtn = iconButton("📁+", "btn-secondary", "New Folder");
         newDirBtn.setId("tree-new-dir-btn");
-        newDirBtn.setOnAction(e -> promptCreate(fs.getWorkspaceRoot(), true));
+        newDirBtn.setOnAction(e -> {
+            if (folderOpened) promptCreate(fs.getWorkspaceRoot(), true);
+        });
 
         Button refreshBtn = iconButton("⟳", "btn-secondary", "Refresh");
         refreshBtn.setId("tree-refresh-btn");
@@ -88,14 +96,34 @@ public final class FileTreePanel extends VBox {
         treeView.getStyleClass().add("file-tree");
         VBox.setVgrow(treeView, Priority.ALWAYS);
 
-        setupCellFactory();
-        updateWorkspaceLabel();
-        refresh();
+        // ── No Folder placeholder ──────────────────────────────────────────────
+        noFolderBox = new VBox(12);
+        noFolderBox.setAlignment(javafx.geometry.Pos.CENTER);
+        noFolderBox.setPadding(new Insets(20, 10, 20, 10));
+        VBox.setVgrow(noFolderBox, Priority.ALWAYS);
 
-        getChildren().addAll(header, treeView);
+        Label noFolderTitle = new Label("NO FOLDER OPENED");
+        noFolderTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 11px; -fx-text-fill: #969696;");
+
+        Label noFolderDesc = new Label("You have not yet opened a folder.");
+        noFolderDesc.setWrapText(true);
+        noFolderDesc.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+        noFolderDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: #888888;");
+
+        Button openFolderBtn = new Button("Open Folder");
+        openFolderBtn.getStyleClass().add("btn-run");
+        openFolderBtn.setOnAction(e -> {
+            if (onOpenFolderAction != null) onOpenFolderAction.run();
+        });
+
+        noFolderBox.getChildren().addAll(noFolderTitle, noFolderDesc, openFolderBtn);
+
+        setupCellFactory();
+        getChildren().addAll(header, noFolderBox);
 
         // Re-render when the workspace changes
         ctx.getEventBus().subscribe(EditorEvent.WORKSPACE_CHANGED, (Path newRoot) -> {
+            folderOpened = true;
             updateWorkspaceLabel();
             refresh();
         });
@@ -103,13 +131,36 @@ public final class FileTreePanel extends VBox {
 
     // ── Public API ────────────────────────────────────────────────────────────
 
+    public void setOnOpenFolderAction(Runnable action) {
+        this.onOpenFolderAction = action;
+    }
+
     /** Changes the explorer root and refreshes the tree. */
     public void setRootPath(Path newPath) {
+        this.folderOpened = true;
         ctx.changeWorkspace(newPath.toAbsolutePath().normalize());
     }
 
     /** Fully reloads the tree from the file system. */
     public void refresh() {
+        if (!folderOpened) {
+            if (getChildren().contains(treeView)) {
+                getChildren().remove(treeView);
+            }
+            if (!getChildren().contains(noFolderBox)) {
+                getChildren().add(noFolderBox);
+            }
+            workspaceLabel.setText("EXPLORER");
+            return;
+        }
+
+        if (getChildren().contains(noFolderBox)) {
+            getChildren().remove(noFolderBox);
+        }
+        if (!getChildren().contains(treeView)) {
+            getChildren().add(treeView);
+        }
+
         Path root = fs.getWorkspaceRoot();
         if (!Files.exists(root))
             return;
