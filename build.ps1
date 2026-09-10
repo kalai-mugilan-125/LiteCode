@@ -9,12 +9,14 @@
 param (
     [switch]$Run,
     [switch]$Full,
+    [switch]$Msi,
     [Parameter(Position=0)]
     [string]$Action = ""
 )
 
 if ($Action -match "^-?run$") { $Run = [switch]::Present }
 if ($Action -match "^-?full$") { $Full = [switch]::Present }
+if ($Action -match "^-?msi$") { $Msi = [switch]::Present }
 
 $ErrorActionPreference = "Stop"
 
@@ -71,9 +73,22 @@ if ($Full) {
     }
 }
 
+# 4. Optional: MSI packaging
+if ($Msi) {
+    Write-Host "[*] Building Windows MSI Installer..." -ForegroundColor Yellow
+    & "$PSScriptRoot\build-msi.ps1" -SkipMaven
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "[ERROR] MSI creation failed!" -ForegroundColor Red
+        exit $LASTEXITCODE
+    }
+}
+
 Write-Host "[3/3] Build completed successfully!" -ForegroundColor Green
 Write-Host ""
 Write-Host "Executable location: dist\LiteCodeJava\LiteCodeJava.exe" -ForegroundColor Green
+if ($Msi) {
+    Write-Host "MSI Installer location: dist\LiteCode-1.0.0-x64.msi" -ForegroundColor Green
+}
 Write-Host ""
 
 if ($Run) {
