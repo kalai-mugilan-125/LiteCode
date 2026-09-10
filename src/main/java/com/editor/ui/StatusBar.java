@@ -48,7 +48,7 @@ public final class StatusBar extends HBox {
         HBox.setHgrow(leftBox, Priority.ALWAYS);
 
         // Right side: security badge + theme toggle + RAM usage + language + cursor
-        Label securityBadge = new Label("🛡️ Anti-Paste Active");
+        Label securityBadge = new Label("Anti-Paste Active");
         securityBadge.getStyleClass().add("status-security-label");
 
         Button themeBtn = new Button(ThemeManager.getCurrentTheme().getDisplayName());
@@ -98,7 +98,7 @@ public final class StatusBar extends HBox {
     private void updateRamUsage(Label label) {
         Runtime rt = Runtime.getRuntime();
         long usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024);
-        label.setText("💾 RAM: " + usedMb + " MB");
+        label.setText("RAM: " + usedMb + " MB");
     }
 }
 

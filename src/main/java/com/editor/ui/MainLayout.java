@@ -123,7 +123,7 @@ public final class MainLayout extends BorderPane {
         MenuItem undo = menuItem("Undo", KeyCode.Z, KeyCombination.CONTROL_DOWN, null);
         MenuItem redo = menuItem("Redo", KeyCode.Y, KeyCombination.CONTROL_DOWN, null);
 
-        CheckMenuItem preventExternalPaste = new CheckMenuItem("🛡️ Prevent External Copy-Paste");
+        CheckMenuItem preventExternalPaste = new CheckMenuItem("Prevent External Copy-Paste");
         preventExternalPaste.setSelected(com.editor.security.ClipboardGuard.isBlockExternalPasteEnabled());
         preventExternalPaste.setOnAction(e -> com.editor.security.ClipboardGuard.setBlockExternalPasteEnabled(preventExternalPaste.isSelected()));
 
@@ -223,12 +223,12 @@ public final class MainLayout extends BorderPane {
         Menu themeStyleMenu = new Menu("Theme Style");
         ToggleGroup styleGroup = new ToggleGroup();
 
-        RadioMenuItem coloredItem = new RadioMenuItem("🎨 Colored");
+        RadioMenuItem coloredItem = new RadioMenuItem("Colored");
         coloredItem.setToggleGroup(styleGroup);
         coloredItem.setSelected(ThemeManager.getHighlightingMode() == ThemeManager.HighlightingMode.COLORED);
         coloredItem.setOnAction(e -> ThemeManager.setHighlightingMode(getScene(), ThemeManager.HighlightingMode.COLORED));
 
-        RadioMenuItem boldItem = new RadioMenuItem("🔤 Bold (Monochrome)");
+        RadioMenuItem boldItem = new RadioMenuItem("Bold (Monochrome)");
         boldItem.setToggleGroup(styleGroup);
         boldItem.setSelected(ThemeManager.getHighlightingMode() == ThemeManager.HighlightingMode.BOLD);
         boldItem.setOnAction(e -> ThemeManager.setHighlightingMode(getScene(), ThemeManager.HighlightingMode.BOLD));

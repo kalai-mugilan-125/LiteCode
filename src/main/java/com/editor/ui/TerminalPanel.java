@@ -29,14 +29,20 @@ import java.util.regex.Pattern;
  *
  * <h3>Features:</h3>
  * <ul>
- *   <li><b>Run / Stop</b> — execute the active file or any custom CLI command</li>
- *   <li><b>Live stdin</b> — type while a program is running to send stdin input</li>
- *   <li><b>Command history</b> — navigate previous commands with ↑ / ↓ arrow keys</li>
- *   <li><b>ANSI color parser</b> — recognizes common SGR escape codes and maps them
- *       to JavaFX CSS colors in the output flow</li>
- *   <li><b>Capacity guard</b> — removes oldest lines when output exceeds 4,000 nodes
- *       to prevent unbounded memory growth</li>
- *   <li><b>Working directory display</b> — shows {@code [~/dir] $} prompt prefix</li>
+ * <li><b>Run / Stop</b> — execute the active file or any custom CLI
+ * command</li>
+ * <li><b>Live stdin</b> — type while a program is running to send stdin
+ * input</li>
+ * <li><b>Command history</b> — navigate previous commands with ↑ / ↓ arrow
+ * keys</li>
+ * <li><b>ANSI color parser</b> — recognizes common SGR escape codes and maps
+ * them
+ * to JavaFX CSS colors in the output flow</li>
+ * <li><b>Capacity guard</b> — removes oldest lines when output exceeds 4,000
+ * nodes
+ * to prevent unbounded memory growth</li>
+ * <li><b>Working directory display</b> — shows {@code [~/dir] $} prompt
+ * prefix</li>
  * </ul>
  */
 public final class TerminalPanel extends VBox {
@@ -57,25 +63,25 @@ public final class TerminalPanel extends VBox {
 
     // ── Dependencies ──────────────────────────────────────────────────────────
 
-    private final EditorContext    ctx;
-    private final EditorTabPane    editorTabPane;
+    private final EditorContext ctx;
+    private final EditorTabPane editorTabPane;
 
     // ── UI nodes ──────────────────────────────────────────────────────────────
 
-    private final TextFlow  outputFlow;
+    private final TextFlow outputFlow;
     private final ScrollPane scrollPane;
-    private final TextField  inputField;
-    private final Button     runBtn;
-    private final Button     stopBtn;
-    private final Label      statusLabel;
-    private final CheckBox   autoScrollCheck;
+    private final TextField inputField;
+    private final Button runBtn;
+    private final Button stopBtn;
+    private final Label statusLabel;
+    private final CheckBox autoScrollCheck;
 
     // ── State ─────────────────────────────────────────────────────────────────
 
     private final Deque<String> commandHistory = new ArrayDeque<>();
-    private String historyDraft  = "";
-    private int    historyOffset = 0; // 0 = present, positive = into past
-    
+    private String historyDraft = "";
+    private int historyOffset = 0; // 0 = present, positive = into past
+
     private File currentDirectory;
     private Label promptLabel;
     private ComboBox<ShellType> shellComboBox;
@@ -83,7 +89,7 @@ public final class TerminalPanel extends VBox {
     // ── Constructor ───────────────────────────────────────────────────────────
 
     public TerminalPanel(EditorContext ctx, EditorTabPane editorTabPane) {
-        this.ctx           = ctx;
+        this.ctx = ctx;
         this.editorTabPane = editorTabPane;
 
         setSpacing(0);
@@ -167,8 +173,13 @@ public final class TerminalPanel extends VBox {
 
         // ↑ / ↓ command history navigation
         inputField.setOnKeyPressed(e -> {
-            if (e.getCode() == KeyCode.UP)   { navigateHistory(-1); e.consume(); }
-            else if (e.getCode() == KeyCode.DOWN) { navigateHistory(+1); e.consume(); }
+            if (e.getCode() == KeyCode.UP) {
+                navigateHistory(-1);
+                e.consume();
+            } else if (e.getCode() == KeyCode.DOWN) {
+                navigateHistory(+1);
+                e.consume();
+            }
         });
 
         HBox inputBar = new HBox(8, promptLabel, inputField, sendBtn);
@@ -183,7 +194,7 @@ public final class TerminalPanel extends VBox {
 
         // Print welcome banner
         appendInfo("LiteCode Terminal — type a command or press ▶ Run  (F5)");
-        
+
         currentDirectory = ctx.getFileSystem().getWorkspaceRoot().toFile();
         updatePrompt();
     }
@@ -205,7 +216,7 @@ public final class TerminalPanel extends VBox {
         if (command == null) {
             appendOutput(ProcessRunner.LineType.STDERR,
                     "[Error] No runner configured for: " + file.getName()
-                    + "  (check languages.json)");
+                            + "  (check languages.json)");
             return;
         }
 
@@ -222,17 +233,19 @@ public final class TerminalPanel extends VBox {
 
     private void handleInput() {
         String raw = inputField.getText();
-        if (raw == null || raw.isBlank()) return;
+        if (raw == null || raw.isBlank())
+            return;
         String input = raw.strip();
         inputField.clear();
 
         // Push to history (avoid duplicates at head)
         if (commandHistory.isEmpty() || !commandHistory.peek().equals(input)) {
             commandHistory.push(input);
-            if (commandHistory.size() > HISTORY_LIMIT) commandHistory.pollLast();
+            if (commandHistory.size() > HISTORY_LIMIT)
+                commandHistory.pollLast();
         }
         historyOffset = 0;
-        historyDraft  = "";
+        historyDraft = "";
 
         ProcessRunner runner = ctx.getProcessRunner();
         if (runner.isRunning()) {
@@ -246,7 +259,8 @@ public final class TerminalPanel extends VBox {
 
             // Execute as a new CLI command
             setRunningState(true, input);
-            String currentPrompt = CliExecutionStrategy.INSTANCE.getActiveShell().generatePrompt(currentDirectory.getAbsolutePath());
+            String currentPrompt = CliExecutionStrategy.INSTANCE.getActiveShell()
+                    .generatePrompt(currentDirectory.getAbsolutePath());
             runner.runCommand(input, currentDirectory, currentPrompt);
         }
     }
@@ -257,12 +271,14 @@ public final class TerminalPanel extends VBox {
             outputFlow.getChildren().clear();
             return true;
         }
-        
+
         if (lower.startsWith("cd ") || lower.startsWith("chdir ") || lower.equals("cd..")) {
             String target = input.substring(input.indexOf(' ') + 1).strip();
-            if (lower.equals("cd..")) target = "..";
-            
-            String promptPrefix = CliExecutionStrategy.INSTANCE.getActiveShell().generatePrompt(currentDirectory.getAbsolutePath());
+            if (lower.equals("cd.."))
+                target = "..";
+
+            String promptPrefix = CliExecutionStrategy.INSTANCE.getActiveShell()
+                    .generatePrompt(currentDirectory.getAbsolutePath());
             appendStyledLine(promptPrefix + input + "\n", getCommandColor(), false);
 
             File targetDir = new File(currentDirectory, target);
@@ -284,12 +300,13 @@ public final class TerminalPanel extends VBox {
             }
             return true;
         }
-        
+
         // Handle drive letter change (e.g. D:)
         if (input.matches("^[a-zA-Z]:$")) {
-            String promptPrefix = CliExecutionStrategy.INSTANCE.getActiveShell().generatePrompt(currentDirectory.getAbsolutePath());
+            String promptPrefix = CliExecutionStrategy.INSTANCE.getActiveShell()
+                    .generatePrompt(currentDirectory.getAbsolutePath());
             appendStyledLine(promptPrefix + input + "\n", getCommandColor(), false);
-            
+
             File drive = new File(input + "\\");
             if (drive.exists() && drive.isDirectory()) {
                 currentDirectory = drive;
@@ -302,14 +319,15 @@ public final class TerminalPanel extends VBox {
 
         return false;
     }
-    
+
     private void updatePrompt() {
         if (currentDirectory != null) {
-            String p = CliExecutionStrategy.INSTANCE.getActiveShell().generatePrompt(currentDirectory.getAbsolutePath());
+            String p = CliExecutionStrategy.INSTANCE.getActiveShell()
+                    .generatePrompt(currentDirectory.getAbsolutePath());
             promptLabel.setText(p);
         }
     }
-    
+
     private void syncDirectoryToActiveFile() {
         Path activePath = editorTabPane.getActiveFilePath();
         if (activePath != null && activePath.getParent() != null) {
@@ -323,7 +341,8 @@ public final class TerminalPanel extends VBox {
 
     /** Navigates command history: {@code direction} is -1 (older) or +1 (newer). */
     private void navigateHistory(int direction) {
-        if (commandHistory.isEmpty()) return;
+        if (commandHistory.isEmpty())
+            return;
         String[] history = commandHistory.toArray(new String[0]);
 
         if (direction == -1) {
@@ -370,20 +389,22 @@ public final class TerminalPanel extends VBox {
     /**
      * Appends a line of output from the process runner to the terminal output flow.
      *
-     * <p>Must be called on the FX Application Thread (ensured by {@link ProcessRunner}).
+     * <p>
+     * Must be called on the FX Application Thread (ensured by
+     * {@link ProcessRunner}).
      *
      * @param type the category of the line (for color-coding)
      * @param line the raw line of text (may contain ANSI escape codes)
      */
     private void appendOutput(ProcessRunner.LineType type, String line) {
         switch (type) {
-            case COMMAND     -> appendStyledLine(line + "\n", getCommandColor(), false);
-            case STDERR      -> appendAnsiLine(line + "\n", getErrorColor());
+            case COMMAND -> appendStyledLine(line + "\n", getCommandColor(), false);
+            case STDERR -> appendAnsiLine(line + "\n", getErrorColor());
             case SYSTEM_INFO -> {
                 appendStyledLine(line + "\n", getSystemInfoColor(), false);
                 setRunningState(false, null);
             }
-            default          -> appendAnsiLine(line + "\n", getDefaultTextColor());
+            default -> appendAnsiLine(line + "\n", getDefaultTextColor());
         }
 
         // Trim if over capacity
@@ -404,10 +425,11 @@ public final class TerminalPanel extends VBox {
      * Parses ANSI SGR escape sequences in {@code rawLine} and produces styled
      * {@link Text} spans with matching JavaFX fill colors.
      *
-     * <p>Only color codes (30–37, 90–97 standard palette) are handled.
+     * <p>
+     * Only color codes (30–37, 90–97 standard palette) are handled.
      * Bold and other attributes are ignored.
      *
-     * @param rawLine     the text that may contain {@code ESC[...m} sequences
+     * @param rawLine       the text that may contain {@code ESC[...m} sequences
      * @param fallbackColor the CSS color to use for unstyled segments
      */
     private void appendAnsiLine(String rawLine, String fallbackColor) {
@@ -419,7 +441,8 @@ public final class TerminalPanel extends VBox {
             // Emit text before this escape sequence
             if (m.start() > last) {
                 String segment = rawLine.substring(last, m.start());
-                if (!segment.isEmpty()) appendStyledLine(segment, currentColor, false);
+                if (!segment.isEmpty())
+                    appendStyledLine(segment, currentColor, false);
             }
 
             // Parse SGR code
@@ -452,11 +475,14 @@ public final class TerminalPanel extends VBox {
     /**
      * Maps an ANSI SGR parameter string to a hex color.
      *
-     * <p>Only handles 8-color (30–37, 40–47) and bright-color (90–97, 100–107) palettes.
+     * <p>
+     * Only handles 8-color (30–37, 40–47) and bright-color (90–97, 100–107)
+     * palettes.
      *
      * @param params       semicolon-separated SGR codes (e.g. {@code "1;32"})
      * @param fallback     default color when reset (code 0)
-     * @param currentColor the current color (returned unchanged on unrecognized codes)
+     * @param currentColor the current color (returned unchanged on unrecognized
+     *                     codes)
      * @return the resolved CSS color string
      */
     private static String resolveAnsiColor(String params, String fallback, String currentColor) {
@@ -465,10 +491,12 @@ public final class TerminalPanel extends VBox {
                 int code = part.isBlank() ? 0 : Integer.parseInt(part.strip());
                 String mapped = ANSI_COLOR_MAP[Math.min(code, ANSI_COLOR_MAP.length - 1)];
                 if (mapped != null) {
-                    if (code == 0) return fallback;       // reset
+                    if (code == 0)
+                        return fallback; // reset
                     return mapped;
                 }
-            } catch (NumberFormatException ignored) {}
+            } catch (NumberFormatException ignored) {
+            }
         }
         return currentColor;
     }
@@ -479,15 +507,25 @@ public final class TerminalPanel extends VBox {
 
     private static String[] buildAnsiColorMap() {
         String[] m = new String[108];
-        m[0]  = null;  // reset — caller uses fallback
+        m[0] = null; // reset — caller uses fallback
         // Standard foreground (30–37)
-        m[30] = "#4a4a4a"; m[31] = "#f87171"; m[32] = "#86efac";
-        m[33] = "#fde68a"; m[34] = "#60a5fa"; m[35] = "#c084fc";
-        m[36] = "#67e8f9"; m[37] = "#d4d4d4";
+        m[30] = "#4a4a4a";
+        m[31] = "#f87171";
+        m[32] = "#86efac";
+        m[33] = "#fde68a";
+        m[34] = "#60a5fa";
+        m[35] = "#c084fc";
+        m[36] = "#67e8f9";
+        m[37] = "#d4d4d4";
         // Bright foreground (90–97)
-        m[90] = "#737373"; m[91] = "#fc8181"; m[92] = "#bbf7d0";
-        m[93] = "#fef08a"; m[94] = "#93c5fd"; m[95] = "#d8b4fe";
-        m[96] = "#a5f3fc"; m[97] = "#ffffff";
+        m[90] = "#737373";
+        m[91] = "#fc8181";
+        m[92] = "#bbf7d0";
+        m[93] = "#fef08a";
+        m[94] = "#93c5fd";
+        m[95] = "#d8b4fe";
+        m[96] = "#a5f3fc";
+        m[97] = "#ffffff";
         return m;
     }
 

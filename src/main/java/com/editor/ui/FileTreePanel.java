@@ -20,12 +20,12 @@ import java.util.logging.Logger;
  *
  * <h3>Features:</h3>
  * <ul>
- *   <li>Lazy-loading tree view (children loaded on first expansion)</li>
- *   <li>Context menu: <em>New File</em>, <em>New Folder</em>, <em>Rename</em>,
- *       <em>Delete</em>, <em>Refresh</em></li>
- *   <li>File icons by extension family</li>
- *   <li>Ignores hidden directories and known build output directories</li>
- *   <li>All write/delete operations go through {@link SecureFileSystem}</li>
+ * <li>Lazy-loading tree view (children loaded on first expansion)</li>
+ * <li>Context menu: <em>New File</em>, <em>New Folder</em>, <em>Rename</em>,
+ * <em>Delete</em>, <em>Refresh</em></li>
+ * <li>File icons by extension family</li>
+ * <li>Ignores hidden directories and known build output directories</li>
+ * <li>All write/delete operations go through {@link SecureFileSystem}</li>
  * </ul>
  */
 public final class FileTreePanel extends VBox {
@@ -36,25 +36,24 @@ public final class FileTreePanel extends VBox {
     private static final Set<String> IGNORED = Set.of(
             ".git", ".svn", ".hg", ".idea", ".vscode", ".agents",
             "target", "build", "out", "dist", "node_modules",
-            "__pycache__", "tools", ".gradle", ".mvn"
-    );
+            "__pycache__", "tools", ".gradle", ".mvn");
 
     // ── Dependencies ──────────────────────────────────────────────────────────
 
-    private final EditorContext  ctx;
+    private final EditorContext ctx;
     private final SecureFileSystem fs;
-    private final EditorTabPane  editorTabPane;
+    private final EditorTabPane editorTabPane;
 
     // ── UI nodes ──────────────────────────────────────────────────────────────
 
     private final TreeView<Path> treeView;
-    private final Label          workspaceLabel;
+    private final Label workspaceLabel;
 
     // ── Constructor ───────────────────────────────────────────────────────────
 
     public FileTreePanel(EditorContext ctx, EditorTabPane editorTabPane) {
-        this.ctx           = ctx;
-        this.fs            = ctx.getFileSystem();
+        this.ctx = ctx;
+        this.fs = ctx.getFileSystem();
         this.editorTabPane = editorTabPane;
 
         setSpacing(4);
@@ -112,7 +111,8 @@ public final class FileTreePanel extends VBox {
     /** Fully reloads the tree from the file system. */
     public void refresh() {
         Path root = fs.getWorkspaceRoot();
-        if (!Files.exists(root)) return;
+        if (!Files.exists(root))
+            return;
         TreeItem<Path> rootItem = createLazyNode(root);
         rootItem.setExpanded(true);
         treeView.setRoot(rootItem);
@@ -122,7 +122,8 @@ public final class FileTreePanel extends VBox {
     // ── Private: lazy tree ────────────────────────────────────────────────────
 
     /**
-     * Creates a lazy {@link TreeItem} whose children are populated on first expansion.
+     * Creates a lazy {@link TreeItem} whose children are populated on first
+     * expansion.
      * This avoids walking the entire directory tree at startup.
      */
     private TreeItem<Path> createLazyNode(Path path) {
@@ -150,24 +151,30 @@ public final class FileTreePanel extends VBox {
     }
 
     private List<TreeItem<Path>> buildChildren(Path directory) {
-        if (!Files.isDirectory(directory)) return Collections.emptyList();
+        if (!Files.isDirectory(directory))
+            return Collections.emptyList();
 
-        List<Path> dirs  = new ArrayList<>();
+        List<Path> dirs = new ArrayList<>();
         List<Path> files = new ArrayList<>();
 
         for (Path child : fs.listDirectory(directory)) {
             String name = child.getFileName().toString();
-            if (name.startsWith(".") || IGNORED.contains(name)) continue;
-            if (Files.isDirectory(child)) dirs.add(child);
-            else files.add(child);
+            if (name.startsWith(".") || IGNORED.contains(name))
+                continue;
+            if (Files.isDirectory(child))
+                dirs.add(child);
+            else
+                files.add(child);
         }
 
         dirs.sort(Comparator.comparing(p -> p.getFileName().toString().toLowerCase()));
         files.sort(Comparator.comparing(p -> p.getFileName().toString().toLowerCase()));
 
         List<TreeItem<Path>> children = new ArrayList<>(dirs.size() + files.size());
-        for (Path d : dirs)   children.add(createLazyNode(d));
-        for (Path f : files)  children.add(createLazyNode(f));
+        for (Path d : dirs)
+            children.add(createLazyNode(d));
+        for (Path f : files)
+            children.add(createLazyNode(f));
         return children;
     }
 
@@ -185,7 +192,8 @@ public final class FileTreePanel extends VBox {
                         setStyle("");
                     } else {
                         String name = item.getFileName() != null
-                                ? item.getFileName().toString() : item.toString();
+                                ? item.getFileName().toString()
+                                : item.toString();
                         setText(fileIcon(item) + " " + name);
                         setStyle("");
                     }
@@ -194,7 +202,8 @@ public final class FileTreePanel extends VBox {
 
             // Single-click to open file
             cell.setOnMouseClicked(event -> {
-                if (cell.isEmpty()) return;
+                if (cell.isEmpty())
+                    return;
                 Path p = cell.getItem();
                 if (event.getClickCount() == 2 && Files.isRegularFile(p)) {
                     editorTabPane.openFile(p);
@@ -224,13 +233,15 @@ public final class FileTreePanel extends VBox {
 
         MenuItem rename = new MenuItem("✏ Rename");
         rename.setOnAction(e -> {
-            if (!cell.isEmpty()) promptRename(cell.getItem());
+            if (!cell.isEmpty())
+                promptRename(cell.getItem());
         });
 
         MenuItem delete = new MenuItem("🗑 Delete");
         delete.setStyle("-fx-text-fill: #f87171;");
         delete.setOnAction(e -> {
-            if (!cell.isEmpty()) promptDelete(cell.getItem());
+            if (!cell.isEmpty())
+                promptDelete(cell.getItem());
         });
 
         MenuItem refresh = new MenuItem("⟳ Refresh");
@@ -243,7 +254,8 @@ public final class FileTreePanel extends VBox {
 
     /** Returns the directory that is the context target for creation operations. */
     private Path contextTarget(TreeCell<Path> cell) {
-        if (cell.isEmpty()) return fs.getWorkspaceRoot();
+        if (cell.isEmpty())
+            return fs.getWorkspaceRoot();
         Path p = cell.getItem();
         return Files.isDirectory(p) ? p : (p.getParent() != null ? p.getParent() : fs.getWorkspaceRoot());
     }
@@ -258,7 +270,8 @@ public final class FileTreePanel extends VBox {
         dlg.setContentText("Name:");
 
         dlg.showAndWait().ifPresent(name -> {
-            if (name.isBlank()) return;
+            if (name.isBlank())
+                return;
             try {
                 Path target = fs.resolveSafe(parentDir, name.strip());
                 if (isDir) {
@@ -287,10 +300,12 @@ public final class FileTreePanel extends VBox {
         dlg.setContentText("New name:");
 
         dlg.showAndWait().ifPresent(newName -> {
-            if (newName.isBlank() || newName.strip().equals(current)) return;
+            if (newName.isBlank() || newName.strip().equals(current))
+                return;
             try {
                 Path newPath = fs.resolveSafe(target.getParent() != null
-                        ? target.getParent() : fs.getWorkspaceRoot(), newName.strip());
+                        ? target.getParent()
+                        : fs.getWorkspaceRoot(), newName.strip());
                 fs.renameFile(target, newPath);
                 refresh();
             } catch (SecurityViolationException ex) {
@@ -333,19 +348,30 @@ public final class FileTreePanel extends VBox {
 
     /** Returns an appropriate emoji icon for the given path. */
     private static String fileIcon(Path path) {
-        if (Files.isDirectory(path)) return "📁";
+        if (Files.isDirectory(path))
+            return "📁";
         String name = path.getFileName().toString().toLowerCase();
-        if (name.endsWith(".java"))  return "☕";
-        if (name.endsWith(".py"))   return "🐍";
-        if (name.endsWith(".js") || name.endsWith(".ts")) return "📜";
-        if (name.endsWith(".cpp") || name.endsWith(".c") || name.endsWith(".cc")) return "⚙";
-        if (name.endsWith(".rs"))   return "🦀";
-        if (name.endsWith(".go"))   return "🐹";
-        if (name.endsWith(".md"))   return "📝";
+        if (name.endsWith(".java"))
+            return "☕";
+        if (name.endsWith(".py"))
+            return "🐍";
+        if (name.endsWith(".js") || name.endsWith(".ts"))
+            return "📜";
+        if (name.endsWith(".cpp") || name.endsWith(".c") || name.endsWith(".cc"))
+            return "⚙";
+        if (name.endsWith(".rs"))
+            return "🦀";
+        if (name.endsWith(".go"))
+            return "🐹";
+        if (name.endsWith(".md"))
+            return "📝";
         if (name.endsWith(".json") || name.endsWith(".xml") || name.endsWith(".yaml")
-                || name.endsWith(".yml")) return "📋";
-        if (name.endsWith(".css"))  return "🎨";
-        if (name.endsWith(".sh") || name.endsWith(".bat")) return "💻";
+                || name.endsWith(".yml"))
+            return "📋";
+        if (name.endsWith(".css"))
+            return "🎨";
+        if (name.endsWith(".sh") || name.endsWith(".bat"))
+            return "💻";
         return "📄";
     }
 
