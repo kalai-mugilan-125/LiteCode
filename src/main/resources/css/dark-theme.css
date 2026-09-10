@@ -1,0 +1,239 @@
+/* ==========================================================================
+   LiteCode JavaFX Dark Theme (VS Code Inspired)
+   ========================================================================== */
+
+.root {
+    -fx-base: #1e1e1e;
+    -fx-background: #1e1e1e;
+    -fx-control-inner-background: #252526;
+    -fx-text-fill: #cccccc;
+    -fx-font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    -fx-font-size: 13px;
+}
+
+/* Menu Bar */
+.menu-bar {
+    -fx-background-color: #252526;
+    -fx-border-color: transparent transparent #333333 transparent;
+    -fx-border-width: 1px;
+    -fx-padding: 2px 4px;
+}
+
+.menu-bar .menu-button {
+    -fx-text-fill: #cccccc;
+}
+
+.menu-bar .menu-button:hover, .menu-bar .menu-button:showing {
+    -fx-background-color: #333333;
+}
+
+.context-menu {
+    -fx-background-color: #252526;
+    -fx-border-color: #3c3c3c;
+    -fx-border-width: 1px;
+    -fx-padding: 4px;
+}
+
+.menu-item:hover, .menu-item:focused {
+    -fx-background-color: #04395e;
+}
+
+/* Split Panes */
+.split-pane {
+    -fx-background-color: #1e1e1e;
+    -fx-padding: 0;
+}
+
+.split-pane-divider {
+    -fx-background-color: #2b2b2b;
+    -fx-padding: 0 1px;
+}
+
+/* File Tree View */
+.tree-view {
+    -fx-background-color: #252526;
+    -fx-border-color: transparent #2b2b2b transparent transparent;
+    -fx-border-width: 1px;
+    -fx-padding: 4px;
+}
+
+.tree-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: #cccccc;
+    -fx-padding: 3px 6px;
+    -fx-font-size: 12.5px;
+}
+
+.tree-cell:hover {
+    -fx-background-color: #2a2d2e;
+}
+
+.tree-cell:selected {
+    -fx-background-color: #094771;
+    -fx-text-fill: #ffffff;
+}
+
+/* Tab Pane & Tabs */
+.tab-pane {
+    -fx-tab-min-height: 32px;
+    -fx-tab-max-height: 32px;
+}
+
+.tab-pane .tab-header-area {
+    -fx-background-color: #252526;
+    -fx-padding: 0;
+}
+
+.tab-pane .tab-header-background {
+    -fx-background-color: #252526;
+}
+
+.tab {
+    -fx-background-color: #2d2d2d;
+    -fx-border-color: transparent #252526 transparent transparent;
+    -fx-border-width: 1px;
+    -fx-background-radius: 0;
+    -fx-padding: 4px 14px;
+}
+
+.tab:hover {
+    -fx-background-color: #282828;
+}
+
+.tab:selected {
+    -fx-background-color: #1e1e1e;
+    -fx-border-color: #007acc transparent transparent transparent;
+    -fx-border-width: 2px 0 0 0;
+}
+
+.tab .tab-label {
+    -fx-text-fill: #969696;
+    -fx-font-size: 12px;
+}
+
+.tab:selected .tab-label {
+    -fx-text-fill: #ffffff;
+}
+
+.tab .tab-close-button {
+    -fx-background-color: #888888;
+}
+
+/* Code Editor Area */
+.code-editor {
+    -fx-font-family: "Consolas", "Courier New", monospace;
+    -fx-font-size: 14px;
+    -fx-background-color: #1e1e1e;
+    -fx-text-fill: #d4d4d4;
+    -fx-highlight-fill: #264f78;
+    -fx-highlight-text-fill: #ffffff;
+    -fx-border-color: transparent;
+    -fx-line-spacing: 2px;
+}
+
+.code-editor .content {
+    -fx-background-color: #1e1e1e;
+}
+
+/* Line Number Gutter */
+.line-numbers {
+    -fx-background-color: #1e1e1e;
+    -fx-border-color: transparent #2b2b2b transparent transparent;
+    -fx-border-width: 1px;
+    -fx-font-family: "Consolas", "Courier New", monospace;
+    -fx-font-size: 14px;
+    -fx-text-fill: #858585;
+    -fx-alignment: top-right;
+    -fx-padding: 4px 8px 4px 4px;
+    -fx-line-spacing: 2px;
+}
+
+/* Terminal / CLI Panel */
+.terminal-panel {
+    -fx-background-color: #181818;
+    -fx-border-color: #2b2b2b transparent transparent transparent;
+    -fx-border-width: 1px;
+}
+
+.terminal-header {
+    -fx-background-color: #222222;
+    -fx-padding: 4px 8px;
+    -fx-border-color: transparent transparent #2b2b2b transparent;
+    -fx-border-width: 1px;
+}
+
+.terminal-output {
+    -fx-font-family: "Consolas", "Courier New", monospace;
+    -fx-font-size: 12.5px;
+    -fx-background-color: #181818;
+    -fx-text-fill: #e0e0e0;
+    -fx-border-color: transparent;
+}
+
+.terminal-output .content {
+    -fx-background-color: #181818;
+}
+
+.terminal-cmd {
+    -fx-text-fill: #38bdf8;
+    -fx-font-weight: bold;
+}
+
+.terminal-err {
+    -fx-text-fill: #f87171;
+}
+
+.terminal-info {
+    -fx-text-fill: #fbbf24;
+}
+
+/* Buttons */
+.btn-run {
+    -fx-background-color: #107c41;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-background-radius: 3px;
+    -fx-padding: 4px 12px;
+    -fx-cursor: hand;
+}
+
+.btn-run:hover {
+    -fx-background-color: #14904d;
+}
+
+.btn-stop {
+    -fx-background-color: #a80000;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-background-radius: 3px;
+    -fx-padding: 4px 12px;
+    -fx-cursor: hand;
+}
+
+.btn-stop:hover {
+    -fx-background-color: #c90000;
+}
+
+.btn-secondary {
+    -fx-background-color: #333333;
+    -fx-text-fill: #cccccc;
+    -fx-background-radius: 3px;
+    -fx-padding: 4px 10px;
+    -fx-cursor: hand;
+}
+
+.btn-secondary:hover {
+    -fx-background-color: #444444;
+}
+
+/* Status Bar */
+.status-bar {
+    -fx-background-color: #007acc;
+    -fx-padding: 3px 10px;
+    -fx-font-size: 11.5px;
+    -fx-text-fill: #ffffff;
+}
+
+.status-bar .label {
+    -fx-text-fill: #ffffff;
+}
