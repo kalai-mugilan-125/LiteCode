@@ -99,24 +99,35 @@ public final class ProcessRunner {
     // ── Run ──────────────────────────────────────────────────────────────────
 
     /**
-     * Executes a command asynchronously.
+     * Executes a command asynchronously with a custom prompt prefix.
      *
      * <p>If a process is already running it is forcibly stopped before the new
      * command starts.
      *
      * @param command          the full command string (shell expansion is applied)
      * @param workingDirectory the directory to execute in; may be {@code null}
+     * @param promptPrefix     the prompt to echo before the command (e.g. "C:\> ")
      */
-    public synchronized void runCommand(String command, File workingDirectory) {
+    public synchronized void runCommand(String command, File workingDirectory, String promptPrefix) {
         if (running.get()) {
             stop();
         }
 
         running.set(true);
         startTimeMs = System.currentTimeMillis();
-        emit(LineType.COMMAND, "$ " + command);
+        emit(LineType.COMMAND, promptPrefix + command);
 
         CompletableFuture.runAsync(() -> executeAsync(command, workingDirectory));
+    }
+
+    /**
+     * Executes a command asynchronously.
+     *
+     * @param command          the full command string (shell expansion is applied)
+     * @param workingDirectory the directory to execute in; may be {@code null}
+     */
+    public synchronized void runCommand(String command, File workingDirectory) {
+        runCommand(command, workingDirectory, "$ ");
     }
 
     // ── Stdin ─────────────────────────────────────────────────────────────────
@@ -134,7 +145,8 @@ public final class ProcessRunner {
         if (!running.get() || stdin == null) return;
 
         try {
-            emit(LineType.COMMAND, "> " + input);
+            // Emits standard input echo with a clear indicator
+            emit(LineType.COMMAND, "  > " + input);
             stdin.write((input + "\n").getBytes(StandardCharsets.UTF_8));
             stdin.flush();
         } catch (Exception ex) {

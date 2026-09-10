@@ -1,7 +1,9 @@
 package com.editor.ui;
 
 import com.editor.core.EditorContext;
+import com.editor.exec.CliExecutionStrategy;
 import com.editor.exec.ProcessRunner;
+import com.editor.exec.ShellType;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
@@ -73,6 +75,10 @@ public final class TerminalPanel extends VBox {
     private final Deque<String> commandHistory = new ArrayDeque<>();
     private String historyDraft  = "";
     private int    historyOffset = 0; // 0 = present, positive = into past
+    
+    private File currentDirectory;
+    private Label promptLabel;
+    private ComboBox<ShellType> shellComboBox;
 
     // ── Constructor ───────────────────────────────────────────────────────────
 
@@ -93,6 +99,14 @@ public final class TerminalPanel extends VBox {
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
         // ── Header bar ─────────────────────────────────────────────────────────
+        shellComboBox = new ComboBox<>(FXCollections.observableArrayList(ShellType.values()));
+        shellComboBox.getStyleClass().add("terminal-shell-combo");
+        shellComboBox.setValue(CliExecutionStrategy.INSTANCE.getActiveShell());
+        shellComboBox.setOnAction(e -> {
+            CliExecutionStrategy.INSTANCE.setActiveShell(shellComboBox.getValue());
+            updatePrompt();
+        });
+
         runBtn = new Button("▶  Run");
         runBtn.getStyleClass().add("btn-run");
         runBtn.setId("terminal-run-btn");
@@ -109,6 +123,10 @@ public final class TerminalPanel extends VBox {
         clearBtn.setId("terminal-clear-btn");
         clearBtn.setOnAction(e -> outputFlow.getChildren().clear());
 
+        Button syncDirBtn = new Button("📁 Sync Dir");
+        syncDirBtn.getStyleClass().add("btn-secondary");
+        syncDirBtn.setOnAction(e -> syncDirectoryToActiveFile());
+
         autoScrollCheck = new CheckBox("Auto-scroll");
         autoScrollCheck.setSelected(true);
         autoScrollCheck.getStyleClass().add("terminal-checkbox");
@@ -119,7 +137,7 @@ public final class TerminalPanel extends VBox {
         Label titleLabel = new Label("TERMINAL");
         titleLabel.getStyleClass().add("terminal-title-label");
 
-        HBox headerLeft = new HBox(8, titleLabel, runBtn, stopBtn, clearBtn);
+        HBox headerLeft = new HBox(8, titleLabel, shellComboBox, runBtn, stopBtn, clearBtn, syncDirBtn);
         headerLeft.setAlignment(Pos.CENTER_LEFT);
 
         HBox headerRight = new HBox(10, autoScrollCheck, statusLabel);
@@ -132,7 +150,7 @@ public final class TerminalPanel extends VBox {
         header.setPadding(new Insets(5, 10, 5, 10));
 
         // ── Input bar ──────────────────────────────────────────────────────────
-        Label promptLabel = new Label("$");
+        promptLabel = new Label("$");
         promptLabel.getStyleClass().add("terminal-prompt-label");
 
         inputField = new TextField();
@@ -165,7 +183,9 @@ public final class TerminalPanel extends VBox {
 
         // Print welcome banner
         appendInfo("LiteCode Terminal — type a command or press ▶ Run  (F5)");
-        appendInfo("Working directory: " + ctx.getFileSystem().getWorkspaceRoot());
+        
+        currentDirectory = ctx.getFileSystem().getWorkspaceRoot().toFile();
+        updatePrompt();
     }
 
     // ── Public API ────────────────────────────────────────────────────────────
@@ -219,10 +239,85 @@ public final class TerminalPanel extends VBox {
             // Forward as stdin to the live process
             runner.sendInput(input);
         } else {
-            // Execute as a new CLI command in the workspace root
-            File workDir = resolveWorkDir();
+            // Check for internal commands (cd, cls)
+            if (handleInternalCommand(input)) {
+                return;
+            }
+
+            // Execute as a new CLI command
             setRunningState(true, input);
-            runner.runCommand(input, workDir);
+            String currentPrompt = CliExecutionStrategy.INSTANCE.getActiveShell().generatePrompt(currentDirectory.getAbsolutePath());
+            runner.runCommand(input, currentDirectory, currentPrompt);
+        }
+    }
+
+    private boolean handleInternalCommand(String input) {
+        String lower = input.toLowerCase();
+        if (lower.equals("cls") || lower.equals("clear")) {
+            outputFlow.getChildren().clear();
+            return true;
+        }
+        
+        if (lower.startsWith("cd ") || lower.startsWith("chdir ") || lower.equals("cd..")) {
+            String target = input.substring(input.indexOf(' ') + 1).strip();
+            if (lower.equals("cd..")) target = "..";
+            
+            String promptPrefix = CliExecutionStrategy.INSTANCE.getActiveShell().generatePrompt(currentDirectory.getAbsolutePath());
+            appendStyledLine(promptPrefix + input + "\n", "#38bdf8", true);
+
+            File targetDir = new File(currentDirectory, target);
+            // Handle absolute paths
+            if (new File(target).isAbsolute()) {
+                targetDir = new File(target);
+            }
+
+            try {
+                targetDir = targetDir.getCanonicalFile();
+                if (targetDir.exists() && targetDir.isDirectory()) {
+                    currentDirectory = targetDir;
+                    updatePrompt();
+                } else {
+                    appendOutput(ProcessRunner.LineType.STDERR, "The system cannot find the path specified.");
+                }
+            } catch (Exception e) {
+                appendOutput(ProcessRunner.LineType.STDERR, "Invalid path.");
+            }
+            return true;
+        }
+        
+        // Handle drive letter change (e.g. D:)
+        if (input.matches("^[a-zA-Z]:$")) {
+            String promptPrefix = CliExecutionStrategy.INSTANCE.getActiveShell().generatePrompt(currentDirectory.getAbsolutePath());
+            appendStyledLine(promptPrefix + input + "\n", "#38bdf8", true);
+            
+            File drive = new File(input + "\\");
+            if (drive.exists() && drive.isDirectory()) {
+                currentDirectory = drive;
+                updatePrompt();
+            } else {
+                appendOutput(ProcessRunner.LineType.STDERR, "The system cannot find the drive specified.");
+            }
+            return true;
+        }
+
+        return false;
+    }
+    
+    private void updatePrompt() {
+        if (currentDirectory != null) {
+            String p = CliExecutionStrategy.INSTANCE.getActiveShell().generatePrompt(currentDirectory.getAbsolutePath());
+            promptLabel.setText(p);
+        }
+    }
+    
+    private void syncDirectoryToActiveFile() {
+        Path activePath = editorTabPane.getActiveFilePath();
+        if (activePath != null && activePath.getParent() != null) {
+            currentDirectory = activePath.getParent().toFile();
+            updatePrompt();
+            appendInfo("Terminal directory synced to: " + currentDirectory.getAbsolutePath());
+        } else {
+            appendOutput(ProcessRunner.LineType.STDERR, "[Error] No active file to sync with.");
         }
     }
 
@@ -391,10 +486,6 @@ public final class TerminalPanel extends VBox {
     }
 
     private File resolveWorkDir() {
-        Path active = editorTabPane.getActiveFilePath();
-        if (active != null && active.getParent() != null) {
-            return active.getParent().toFile();
-        }
-        return ctx.getFileSystem().getWorkspaceRoot().toFile();
+        return currentDirectory;
     }
 }

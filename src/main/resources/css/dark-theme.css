@@ -272,6 +272,28 @@
     -fx-padding:     0 6px 0 0;
 }
 
+.terminal-shell-combo {
+    -fx-background-color: transparent;
+    -fx-text-fill: #cccccc;
+    -fx-font-size: 12px;
+    -fx-border-color: #333333;
+    -fx-border-radius: 4px;
+    -fx-padding: 0;
+}
+.terminal-shell-combo .list-cell {
+    -fx-text-fill: #cccccc;
+    -fx-padding: 4px 8px;
+}
+.terminal-shell-combo .list-view {
+    -fx-background-color: #252526;
+    -fx-border-color: #454545;
+}
+.terminal-shell-combo .list-cell:filled:hover {
+    -fx-background-color: #094771;
+    -fx-text-fill: white;
+}
+
+
 .terminal-output-flow {
     -fx-padding: 8px 10px;
 }

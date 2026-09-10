@@ -1,0 +1,70 @@
+# Integrated VS Code Terminal & Dynamic PowerShell Prompt
+
+Implement a full VS Code-style integrated terminal with dynamic current working directory prompt (e.g. `K:\Projects\Code Editor>` or `PS K:\Projects\Code Editor>`), full PowerShell and Command Prompt shell engines, built-in shell directory navigation (`cd`, `chdir`), and VS Code terminal UI controls.
+
+## User Review Required
+
+> [!IMPORTANT]
+> - **Default Shell**: Defaults to **PowerShell** on Windows, with an on-the-fly dropdown selector to switch between **PowerShell** and **Command Prompt** (CMD).
+> - **Prompt Format**: Displays the exact current directory path as requested: `K:\Projects\Code Editor>` (in CMD mode) and `PS K:\Projects\Code Editor>` (in PowerShell mode), updating dynamically when navigating folders.
+> - **Directory Tracking**: Interactive commands like `cd <subfolder>`, `cd ..`, and `cd /d <path>` are tracked within the terminal session so subsequent commands execute in the updated directory.
+
+---
+
+## Proposed Changes
+
+### Execution Engine (`com.editor.exec`)
+
+#### [NEW] [ShellType.java](file:///k:/Projects/Code%20Editor/src/main/java/com/editor/exec/ShellType.java)
+- Enum defining available shells:
+  - `POWERSHELL`: `powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -Command <command>` (Prompt: `PS <path>>`)
+  - `CMD`: `cmd.exe /d /c <command>` (Prompt: `<path>>`)
+  - `BASH`: `sh -c <command>` (Prompt: `<path>$`)
+- Methods to build command arguments and generate shell-specific prompts.
+
+#### [MODIFY] [CliExecutionStrategy.java](file:///k:/Projects/Code%20Editor/src/main/java/com/editor/exec/CliExecutionStrategy.java)
+- Add support for configurable active `ShellType`.
+- Launch commands using either PowerShell or CMD according to user selection.
+
+#### [MODIFY] [ProcessRunner.java](file:///k:/Projects/Code%20Editor/src/main/java/com/editor/exec/ProcessRunner.java)
+- Allow passing the full prompt string (e.g. `K:\Projects\Code Editor>`) when emitting the executed command line into the output stream, replacing the static `$` prefix.
+- Provide shell switching API.
+
+---
+
+### Terminal UI (`com.editor.ui`)
+
+#### [MODIFY] [TerminalPanel.java](file:///k:/Projects/Code%20Editor/src/main/java/com/editor/ui/TerminalPanel.java)
+- **Current Directory Tracking**: Maintain `File currentDirectory` initialized to the workspace root.
+- **Dynamic Prompt Label**: Update `promptLabel` on the input bar to display the current path (e.g. `K:\Projects\Code Editor>`).
+- **Internal Command Interceptor**:
+  - `cd <path>`, `chdir <path>`, `cd ..`, `cd \`, drive switches (`D:`): resolves against `currentDirectory`, updates the active working directory, and refreshes the prompt label.
+  - `cls` / `clear`: clears terminal output immediately.
+- **Shell Selector**: Add VS Code-style dropdown in the header:
+  `[ 🐚 PowerShell ▾ ]` / `[ ⚡ Command Prompt ]`
+- **Output Echoing**: Echo commands formatted with VS Code prompt colors:
+  `K:\Projects\Code Editor> git status`
+- **Directory Sync Action**: Add button / shortcut to quickly sync terminal directory to the active editor tab's directory.
+
+---
+
+### Styling (`src/main/resources/css`)
+
+#### [MODIFY] [dark-theme.css](file:///k:/Projects/Code%20Editor/src/main/resources/css/dark-theme.css)
+- Style the shell combo box (`terminal-shell-combo`), prompt label with path contrast, terminal buttons, and breadcrumbs.
+
+---
+
+## Verification Plan
+
+### Automated Build & Test
+- Run `mvn clean compile` to verify compilation.
+- Run `mvn package -DskipTests` to package the executable JAR.
+
+### Manual Verification
+1. Launch the editor via `java -jar target/java-code-editor-1.0.0.jar`.
+2. Inspect the terminal prompt: verify it displays `K:\Projects\Code Editor>` or `PS K:\Projects\Code Editor>`.
+3. Test `cd src`: verify the prompt updates to `K:\Projects\Code Editor\src>`.
+4. Test running `dir` / `ls` / `git status`: verify the command runs in `src` and output is displayed with proper prompt.
+5. Test shell switching: switch from PowerShell to Command Prompt and verify prompt and execution behavior.
+6. Test `cls`: verify output clears.
