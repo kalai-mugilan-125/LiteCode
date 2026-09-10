@@ -40,6 +40,11 @@ if (-not (Test-Path $targetJar)) {
 
 # 2. Deploy to package-input and dist/LiteCodeJava/app/
 Write-Host "[2/3] Updating distribution files..." -ForegroundColor Yellow
+
+# Close any running instances so the JAR file isn't locked by Windows
+Get-Process -Name "*LiteCode*" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Milliseconds 400
+
 if (-not (Test-Path "package-input")) { New-Item -ItemType Directory -Path "package-input" | Out-Null }
 if (-not (Test-Path "dist\LiteCodeJava\app")) { New-Item -ItemType Directory -Path "dist\LiteCodeJava\app" | Out-Null }
 
