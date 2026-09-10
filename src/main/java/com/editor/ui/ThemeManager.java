@@ -7,7 +7,7 @@ import java.util.logging.Logger;
 import java.util.prefs.Preferences;
 
 /**
- * Manages active application theme (Light and Dark) and stylesheet application.
+ * Manages active application theme (Light and Dark) and syntax highlighting style (Colored vs Bold Monochrome).
  */
 public final class ThemeManager {
 
@@ -34,17 +34,41 @@ public final class ThemeManager {
         }
     }
 
+    public enum HighlightingMode {
+        COLORED("Colored"),
+        BOLD("Bold Monochrome");
+
+        private final String displayName;
+
+        HighlightingMode(String displayName) {
+            this.displayName = displayName;
+        }
+
+        public String getDisplayName() {
+            return displayName;
+        }
+    }
+
     private static final Preferences PREFS = Preferences.userNodeForPackage(ThemeManager.class);
     private static final String PREF_KEY = "active_theme";
+    private static final String PREF_HIGHLIGHT_MODE = "highlighting_mode";
 
     private static Theme currentTheme = Theme.DARK;
+    private static HighlightingMode currentHighlightingMode = HighlightingMode.COLORED;
 
     static {
-        String saved = PREFS.get(PREF_KEY, Theme.DARK.name());
+        String savedTheme = PREFS.get(PREF_KEY, Theme.DARK.name());
         try {
-            currentTheme = Theme.valueOf(saved);
+            currentTheme = Theme.valueOf(savedTheme);
         } catch (Exception e) {
             currentTheme = Theme.DARK;
+        }
+
+        String savedMode = PREFS.get(PREF_HIGHLIGHT_MODE, HighlightingMode.COLORED.name());
+        try {
+            currentHighlightingMode = HighlightingMode.valueOf(savedMode);
+        } catch (Exception e) {
+            currentHighlightingMode = HighlightingMode.COLORED;
         }
     }
 
@@ -56,6 +80,10 @@ public final class ThemeManager {
 
     public static boolean isDark() {
         return currentTheme == Theme.DARK;
+    }
+
+    public static HighlightingMode getHighlightingMode() {
+        return currentHighlightingMode;
     }
 
     public static void applyTheme(Scene scene, Theme theme) {
@@ -71,11 +99,31 @@ public final class ThemeManager {
         } else {
             LOG.warning("[ThemeManager] CSS stylesheet not found: " + theme.getCssPath());
         }
+
+        // Reapply highlighting mode class to root node
+        setHighlightingMode(scene, currentHighlightingMode);
     }
 
     public static Theme toggleTheme(Scene scene) {
         Theme next = (currentTheme == Theme.DARK) ? Theme.LIGHT : Theme.DARK;
         applyTheme(scene, next);
         return next;
+    }
+
+    public static void setHighlightingMode(Scene scene, HighlightingMode mode) {
+        if (mode == null) return;
+        currentHighlightingMode = mode;
+        PREFS.put(PREF_HIGHLIGHT_MODE, mode.name());
+
+        if (scene != null && scene.getRoot() != null) {
+            if (mode == HighlightingMode.BOLD) {
+                if (!scene.getRoot().getStyleClass().contains("mode-bold")) {
+                    scene.getRoot().getStyleClass().add("mode-bold");
+                }
+            } else {
+                scene.getRoot().getStyleClass().remove("mode-bold");
+            }
+        }
+        LOG.info("[ThemeManager] Set highlighting mode to: " + mode.getDisplayName());
     }
 }

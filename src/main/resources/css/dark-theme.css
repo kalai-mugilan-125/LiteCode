@@ -553,3 +553,30 @@
     -fx-border-color:     #454545;
     -fx-font-size:        12px;
 }
+
+/* ── Highlighting Mode: Bold Monochrome ───────────────────────────────────── */
+.mode-bold .code-area .keyword,
+.mode-bold .keyword {
+    -fx-fill: #ffffff;
+    -fx-font-weight: bold;
+}
+
+.mode-bold .code-area .variable,
+.mode-bold .variable,
+.mode-bold .code-area .operator,
+.mode-bold .operator,
+.mode-bold .code-area .type,
+.mode-bold .type,
+.mode-bold .code-area .string,
+.mode-bold .string,
+.mode-bold .code-area .number,
+.mode-bold .number,
+.mode-bold .code-area .comment,
+.mode-bold .comment,
+.mode-bold .code-area .styled-text-node,
+.mode-bold .code-area .plain-text,
+.mode-bold .plain-text {
+    -fx-fill: #ffffff;
+    -fx-font-weight: normal;
+}
+

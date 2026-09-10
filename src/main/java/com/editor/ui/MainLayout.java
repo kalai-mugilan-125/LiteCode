@@ -124,7 +124,22 @@ public final class MainLayout extends BorderPane {
         preventExternalPaste.setSelected(com.editor.security.ClipboardGuard.isBlockExternalPasteEnabled());
         preventExternalPaste.setOnAction(e -> com.editor.security.ClipboardGuard.setBlockExternalPasteEnabled(preventExternalPaste.isSelected()));
 
-        editMenu.getItems().addAll(undo, redo, new SeparatorMenuItem(), preventExternalPaste);
+        Menu themeStyleMenu = new Menu("Theme Style");
+        ToggleGroup styleGroup = new ToggleGroup();
+
+        RadioMenuItem coloredItem = new RadioMenuItem("🎨 Colored");
+        coloredItem.setToggleGroup(styleGroup);
+        coloredItem.setSelected(ThemeManager.getHighlightingMode() == ThemeManager.HighlightingMode.COLORED);
+        coloredItem.setOnAction(e -> ThemeManager.setHighlightingMode(getScene(), ThemeManager.HighlightingMode.COLORED));
+
+        RadioMenuItem boldItem = new RadioMenuItem("🔤 Bold (Monochrome)");
+        boldItem.setToggleGroup(styleGroup);
+        boldItem.setSelected(ThemeManager.getHighlightingMode() == ThemeManager.HighlightingMode.BOLD);
+        boldItem.setOnAction(e -> ThemeManager.setHighlightingMode(getScene(), ThemeManager.HighlightingMode.BOLD));
+
+        themeStyleMenu.getItems().addAll(coloredItem, boldItem);
+
+        editMenu.getItems().addAll(undo, redo, new SeparatorMenuItem(), preventExternalPaste, new SeparatorMenuItem(), themeStyleMenu);
 
         // ── View menu ─────────────────────────────────────────────────────────
         Menu viewMenu = new Menu("_View");
