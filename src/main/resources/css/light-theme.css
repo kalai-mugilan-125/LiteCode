@@ -8,6 +8,7 @@
     -fx-base:                    #f3f3f3;
     -fx-background:              #f8f9fa;
     -fx-control-inner-background: #ffffff;
+    -fx-text-base-color:         #1f2328;
     -fx-text-fill:               #1f2328;
     -fx-font-family:             "Segoe UI", "Roboto", system-ui, sans-serif;
     -fx-font-size:               13px;
@@ -44,6 +45,9 @@
 }
 
 .context-menu {
+    -fx-base:             #ffffff;
+    -fx-background:       #ffffff;
+    -fx-text-base-color:  #24292f;
     -fx-background-color: #ffffff;
     -fx-border-color:     #d0d7de;
     -fx-border-width:     1px;
@@ -56,12 +60,18 @@
     -fx-padding:          4px 12px;
 }
 
+.context-menu .label,
+.context-menu .text,
 .menu-item .label,
+.menu-item .text,
 .menu-item > .label,
 .menu-item > .left-container > .label,
 .menu-item > .right-container > .label,
-.menu-item .accelerator-text {
+.menu-item .accelerator-text,
+.radio-menu-item .label,
+.check-menu-item .label {
     -fx-text-fill: #24292f;
+    -fx-fill:      #24292f;
 }
 
 .menu-item:hover,
@@ -73,10 +83,20 @@
 .menu-item:hover .label,
 .menu-item:focused .label,
 .menu-item:armed .label,
+.menu-item:hover .text,
+.menu-item:focused .text,
+.menu-item:armed .text,
+.menu-item:hover > .label,
+.menu-item:focused > .label,
+.menu-item:armed > .label,
+.menu-item:hover > .right-container > .label,
+.menu-item:focused > .right-container > .label,
+.menu-item:armed > .right-container > .label,
 .menu-item:hover .accelerator-text,
 .menu-item:focused .accelerator-text,
 .menu-item:armed .accelerator-text {
     -fx-text-fill: #ffffff;
+    -fx-fill:      #ffffff;
 }
 
 .context-menu .separator .line {
