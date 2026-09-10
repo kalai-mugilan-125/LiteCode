@@ -98,8 +98,7 @@ public final class StatusBar extends HBox {
     private void updateRamUsage(Label label) {
         Runtime rt = Runtime.getRuntime();
         long usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024);
-        long totalMb = rt.totalMemory() / (1024 * 1024);
-        label.setText("💾 RAM: " + usedMb + " / " + totalMb + " MB");
+        label.setText("💾 RAM: " + usedMb + " MB");
     }
 }
 
