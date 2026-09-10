@@ -8,8 +8,13 @@
 
 param (
     [switch]$Run,
-    [switch]$Full
+    [switch]$Full,
+    [Parameter(Position=0)]
+    [string]$Action = ""
 )
+
+if ($Action -match "^-?run$") { $Run = [switch]::Present }
+if ($Action -match "^-?full$") { $Full = [switch]::Present }
 
 $ErrorActionPreference = "Stop"
 
