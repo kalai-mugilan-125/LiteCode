@@ -9,6 +9,7 @@ out/
 target/
 dist/
 package-input/
+dependency-reduced-pom.xml
 
 # Local build tools & downloads
 tools/
