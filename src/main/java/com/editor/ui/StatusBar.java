@@ -4,6 +4,7 @@ import com.editor.core.EditorContext;
 import com.editor.core.EditorEvent;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -42,14 +43,24 @@ public final class StatusBar extends HBox {
         leftBox.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(leftBox, Priority.ALWAYS);
 
-        // Right side: language + cursor
+        // Right side: security badge + theme toggle + language + cursor
+        Label securityBadge = new Label("🛡️ Anti-Paste Active");
+        securityBadge.getStyleClass().add("status-security-label");
+
+        Button themeBtn = new Button(ThemeManager.getCurrentTheme().getDisplayName());
+        themeBtn.getStyleClass().add("status-theme-toggle");
+        themeBtn.setOnAction(e -> {
+            ThemeManager.Theme next = ThemeManager.toggleTheme(getScene());
+            themeBtn.setText(next.getDisplayName());
+        });
+
         languageLabel = new Label("Plain Text");
         languageLabel.getStyleClass().add("status-language-label");
 
         cursorLabel = new Label("Ln 1, Col 1");
         cursorLabel.getStyleClass().add("status-cursor-label");
 
-        HBox rightBox = new HBox(12, languageLabel, cursorLabel);
+        HBox rightBox = new HBox(12, securityBadge, themeBtn, languageLabel, cursorLabel);
         rightBox.setAlignment(Pos.CENTER_RIGHT);
 
         getChildren().addAll(leftBox, rightBox);

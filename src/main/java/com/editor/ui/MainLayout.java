@@ -119,13 +119,29 @@ public final class MainLayout extends BorderPane {
         // These items delegate to the active CodeArea via scene-level events
         MenuItem undo = menuItem("Undo", KeyCode.Z, KeyCombination.CONTROL_DOWN, null);
         MenuItem redo = menuItem("Redo", KeyCode.Y, KeyCombination.CONTROL_DOWN, null);
-        editMenu.getItems().addAll(undo, redo);
+
+        CheckMenuItem preventExternalPaste = new CheckMenuItem("🛡️ Prevent External Copy-Paste");
+        preventExternalPaste.setSelected(com.editor.security.ClipboardGuard.isBlockExternalPasteEnabled());
+        preventExternalPaste.setOnAction(e -> com.editor.security.ClipboardGuard.setBlockExternalPasteEnabled(preventExternalPaste.isSelected()));
+
+        editMenu.getItems().addAll(undo, redo, new SeparatorMenuItem(), preventExternalPaste);
 
         // ── View menu ─────────────────────────────────────────────────────────
         Menu viewMenu = new Menu("_View");
         MenuItem refreshTree = menuItem("Refresh Explorer", null, null,
                 () -> fileTreePanel.refresh());
-        viewMenu.getItems().add(refreshTree);
+
+        Menu themeMenu = new Menu("Theme");
+        MenuItem darkThemeItem = menuItem("🌙 Dark Mode", null, null,
+                () -> ThemeManager.applyTheme(getScene(), ThemeManager.Theme.DARK));
+        MenuItem lightThemeItem = menuItem("☀️ Light Mode", null, null,
+                () -> ThemeManager.applyTheme(getScene(), ThemeManager.Theme.LIGHT));
+        MenuItem toggleThemeItem = menuItem("Toggle Theme", KeyCode.T, KeyCombination.CONTROL_DOWN,
+                () -> ThemeManager.toggleTheme(getScene()));
+
+        themeMenu.getItems().addAll(darkThemeItem, lightThemeItem, new SeparatorMenuItem(), toggleThemeItem);
+
+        viewMenu.getItems().addAll(refreshTree, new SeparatorMenuItem(), themeMenu);
 
         // ── Run menu ──────────────────────────────────────────────────────────
         Menu runMenu = new Menu("_Run");
@@ -155,6 +171,9 @@ public final class MainLayout extends BorderPane {
             if (event.getCode() == KeyCode.F5) {
                 if (event.isShiftDown()) terminalPanel.stopExecution();
                 else                    terminalPanel.runActiveFile();
+                event.consume();
+            } else if (event.isControlDown() && event.getCode() == KeyCode.T) {
+                ThemeManager.toggleTheme(getScene());
                 event.consume();
             }
         });

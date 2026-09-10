@@ -159,9 +159,11 @@
     -fx-highlight-text-fill: #ffffff;
 }
 
-/* Default paragraph text color */
-.code-area .paragraph-text {
-    -fx-fill: #d4d4d4;
+/* Default paragraph text color and general unstyled identifier fill */
+.code-area .paragraph-text,
+.code-area .styled-text-node,
+.code-area .text {
+    -fx-fill: #e0e0e0;
 }
 
 /* RichTextFX virtual flow background */
@@ -181,15 +183,16 @@
 
 /* ── Syntax Token Colors (must match CSS class names in UniversalSyntaxHighlighter) ── */
 
-/* Keywords: if, for, class, public, etc. */
+/* Keywords: if, for, class, public, package, etc. */
 .keyword {
-    -fx-fill: #569cd6;
+    -fx-fill: #4fc1ff;
     -fx-font-weight: bold;
 }
 
-/* Type names: String, List, MyClass, etc. */
+/* Type names: String, List, LargestSumCycle, Scanner, etc. */
 .type {
     -fx-fill: #4ec9b0;
+    -fx-font-weight: bold;
 }
 
 /* String literals: "hello", 'world', `template` */
@@ -199,7 +202,7 @@
 
 /* Line and block comments */
 .comment {
-    -fx-fill: #6a9955;
+    -fx-fill: #7ca668;
     -fx-font-style: italic;
 }
 
@@ -235,7 +238,7 @@
 
 /* Semicolons: ; */
 .semicolon {
-    -fx-fill: #808080;
+    -fx-fill: #d4d4d4;
 }
 
 /* ── Line Number Gutter ──────────────────────────────────────────────────────── */
@@ -431,6 +434,25 @@
 
 .status-dirty-label {
     -fx-font-size: 14px;
+}
+
+.status-theme-toggle {
+    -fx-background-color: rgba(255, 255, 255, 0.15);
+    -fx-text-fill:        #ffffff;
+    -fx-background-radius: 3px;
+    -fx-padding:          1px 7px;
+    -fx-font-size:        11px;
+    -fx-cursor:           hand;
+}
+
+.status-theme-toggle:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.3);
+}
+
+.status-security-label {
+    -fx-text-fill:   #ffffff;
+    -fx-font-size:   11px;
+    -fx-font-weight: bold;
 }
 
 /* ── Scroll Bars (global) ────────────────────────────────────────────────────── */

@@ -3,11 +3,15 @@ package com.editor.ui;
 import com.editor.core.EditorContext;
 import com.editor.core.EditorEvent;
 import com.editor.model.FileEditorModel;
+import com.editor.security.ClipboardGuard;
 import com.editor.security.SecureFileSystem;
 import com.editor.security.SecurityViolationException;
 import com.editor.syntax.UniversalSyntaxHighlighter;
 import javafx.application.Platform;
 import javafx.scene.control.*;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.fxmisc.flowless.VirtualizedScrollPane;
@@ -246,7 +250,81 @@ public final class EditorTabPane extends TabPane {
         codeArea.currentParagraphProperty().addListener((obs, old, now) -> emitCursor(codeArea));
         codeArea.caretColumnProperty().addListener((obs, old, now) -> emitCursor(codeArea));
 
+        // ── Anti-External Copy-Paste Protection ────────────────────────────────
+        codeArea.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.isControlDown() && (event.getCode() == KeyCode.C || event.getCode() == KeyCode.X)) {
+                String selected = codeArea.getSelectedText();
+                if (selected != null && !selected.isEmpty()) {
+                    ClipboardGuard.recordInternalCopy(selected);
+                }
+            } else if ((event.isControlDown() && event.getCode() == KeyCode.V)
+                    || (event.isShiftDown() && event.getCode() == KeyCode.INSERT)) {
+                Clipboard sysClip = Clipboard.getSystemClipboard();
+                if (sysClip.hasString()) {
+                    String text = sysClip.getString();
+                    if (!ClipboardGuard.isPasteAllowed(text)) {
+                        event.consume();
+                        showPasteBlockedWarning();
+                    }
+                }
+            }
+        });
+
+        // Context Menu with guarded copy/cut/paste
+        ContextMenu cm = new ContextMenu();
+        MenuItem cutItem = new MenuItem("Cut");
+        cutItem.setOnAction(e -> {
+            String sel = codeArea.getSelectedText();
+            if (sel != null && !sel.isEmpty()) ClipboardGuard.recordInternalCopy(sel);
+            codeArea.cut();
+        });
+
+        MenuItem copyItem = new MenuItem("Copy");
+        copyItem.setOnAction(e -> {
+            String sel = codeArea.getSelectedText();
+            if (sel != null && !sel.isEmpty()) ClipboardGuard.recordInternalCopy(sel);
+            codeArea.copy();
+        });
+
+        MenuItem pasteItem = new MenuItem("Paste");
+        pasteItem.setOnAction(e -> {
+            Clipboard sysClip = Clipboard.getSystemClipboard();
+            if (sysClip.hasString()) {
+                String text = sysClip.getString();
+                if (!ClipboardGuard.isPasteAllowed(text)) {
+                    showPasteBlockedWarning();
+                    return;
+                }
+            }
+            codeArea.paste();
+        });
+
+        MenuItem selectAllItem = new MenuItem("Select All");
+        selectAllItem.setOnAction(e -> codeArea.selectAll());
+
+        cm.getItems().addAll(cutItem, copyItem, pasteItem, new SeparatorMenuItem(), selectAllItem);
+        codeArea.setContextMenu(cm);
+
+        // Block external drag and drop of text into the code area
+        codeArea.setOnDragOver(javafx.event.Event::consume);
+        codeArea.setOnDragDropped(javafx.event.Event::consume);
+
         return codeArea;
+    }
+
+    private long lastWarningTime = 0;
+
+    private void showPasteBlockedWarning() {
+        long now = System.currentTimeMillis();
+        if (now - lastWarningTime < 1500) return;
+        lastWarningTime = now;
+        Platform.runLater(() -> {
+            Alert alert = new Alert(Alert.AlertType.WARNING);
+            alert.setTitle("Security Restriction");
+            alert.setHeaderText("External Paste Blocked");
+            alert.setContentText("Pasting code from external applications (web browsers, external files, or AI tools) is blocked by security policy.\n\nYou can only copy and paste within LiteCode.");
+            alert.show();
+        });
     }
 
     // ── Private: save helper ──────────────────────────────────────────────────

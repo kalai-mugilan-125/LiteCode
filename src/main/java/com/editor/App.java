@@ -37,15 +37,9 @@ public final class App extends Application {
         // ── 2. Build UI ───────────────────────────────────────────────────────
         mainLayout = new MainLayout(primaryStage, EditorContext.getInstance());
 
-        // ── 3. Create scene + load CSS ────────────────────────────────────────
+        // ── 3. Create scene + apply theme (Dark/Light) ──────────────────────
         Scene scene = new Scene(mainLayout, 1360, 840);
-        var cssUrl = getClass().getResource("/css/dark-theme.css");
-        if (cssUrl != null) {
-            scene.getStylesheets().add(cssUrl.toExternalForm());
-            LOG.info("[App] Dark theme CSS loaded.");
-        } else {
-            LOG.warning("[App] dark-theme.css not found on classpath!");
-        }
+        com.editor.ui.ThemeManager.applyTheme(scene, com.editor.ui.ThemeManager.getCurrentTheme());
 
         // ── 4. Configure stage ────────────────────────────────────────────────
         primaryStage.setTitle("LiteCode — Lightweight Code Editor (No-AI)");
