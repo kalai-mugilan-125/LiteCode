@@ -7,6 +7,8 @@ build/
 bin/
 out/
 target/
+dist/
+package-input/
 
 # Local build tools & downloads
 tools/

@@ -33,6 +33,13 @@ public class TerminalPanel extends VBox {
         setSpacing(0);
         getStyleClass().add("terminal-panel");
 
+        // Terminal output area
+        outputArea = new TextArea();
+        outputArea.getStyleClass().addAll("terminal-output", "code-editor");
+        outputArea.setEditable(false);
+        outputArea.setWrapText(false);
+        VBox.setVgrow(outputArea, Priority.ALWAYS);
+
         // Header controls
         HBox header = new HBox(8);
         header.setAlignment(Pos.CENTER_LEFT);
@@ -69,13 +76,6 @@ public class TerminalPanel extends VBox {
         customCmdInput.setOnAction(e -> executeCustomCommand());
 
         header.getChildren().addAll(runBtn, stopBtn, clearBtn, autoScrollCheck, statusLabel, customCmdInput, executeCustomBtn);
-
-        // Terminal output area
-        outputArea = new TextArea();
-        outputArea.getStyleClass().addAll("terminal-output", "code-editor");
-        outputArea.setEditable(false);
-        outputArea.setWrapText(false);
-        VBox.setVgrow(outputArea, Priority.ALWAYS);
 
         getChildren().addAll(header, outputArea);
 

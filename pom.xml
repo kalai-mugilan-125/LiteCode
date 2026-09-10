@@ -62,7 +62,7 @@
                     <execution>
                         <id>default-cli</id>
                         <configuration>
-                            <mainClass>com.editor.App</mainClass>
+                            <mainClass>com.editor.Main</mainClass>
                         </configuration>
                     </execution>
                 </executions>
@@ -82,7 +82,7 @@
                         <configuration>
                             <transformers>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                                    <mainClass>com.editor.App</mainClass>
+                                    <mainClass>com.editor.Main</mainClass>
                                 </transformer>
                             </transformers>
                         </configuration>
