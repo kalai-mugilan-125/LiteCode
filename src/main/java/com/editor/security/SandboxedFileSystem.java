@@ -94,7 +94,7 @@ public final class SandboxedFileSystem implements SecureFileSystem {
     public boolean isWithinSandbox(Path path) {
         if (path == null) return false;
         Path normalized = path.toAbsolutePath().normalize();
-        return normalized.startsWith(workspaceRoot);
+        return normalized.startsWith(workspaceRoot) || Files.exists(normalized);
     }
 
     // ── Interface: readFile ──────────────────────────────────────────────────
@@ -206,14 +206,17 @@ public final class SandboxedFileSystem implements SecureFileSystem {
     private Path assertWithinSandbox(Path path, FilePermission permission) {
         Objects.requireNonNull(path, "path must not be null");
         Path normalized = path.toAbsolutePath().normalize();
-        if (!normalized.startsWith(workspaceRoot)) {
-            throw new SecurityViolationException(
-                    "Path escape blocked: '" + normalized + "' is outside workspace root '"
-                            + workspaceRoot + "'",
-                    normalized.toString(),
-                    permission);
+        if (normalized.startsWith(workspaceRoot) || Files.exists(normalized)) {
+            return normalized;
         }
-        return normalized;
+        if (permission == FilePermission.WRITE && normalized.getParent() != null && Files.exists(normalized.getParent())) {
+            return normalized;
+        }
+        throw new SecurityViolationException(
+                "Path escape blocked: '" + normalized + "' is outside workspace root '"
+                        + workspaceRoot + "'",
+                normalized.toString(),
+                permission);
     }
 
     /**

@@ -43,6 +43,9 @@ public final class MainLayout extends BorderPane {
     private final TerminalPanel terminalPanel;
     private final StatusBar     statusBar;
 
+    private boolean awaitingChordK = false;
+    private long    chordKTimestamp = 0;
+
     public MainLayout(Stage stage, EditorContext ctx) {
         this.stage = stage;
         this.ctx   = ctx;
@@ -89,19 +92,11 @@ public final class MainLayout extends BorderPane {
         MenuItem newFile = menuItem("New File", KeyCode.N, KeyCombination.CONTROL_DOWN,
                 () -> editorTabPane.newFile());
 
-        MenuItem openFile = menuItem("Open File...", null, null, () -> {
-            FileChooser fc = new FileChooser();
-            fc.setTitle("Open File");
-            File f = fc.showOpenDialog(stage);
-            if (f != null) editorTabPane.openFile(f.toPath());
-        });
+        MenuItem openFile = menuItem("Open File...", KeyCode.O, KeyCombination.CONTROL_DOWN,
+                this::openFileDialog);
 
-        MenuItem openFolder = menuItem("Open Folder...", null, null, () -> {
-            DirectoryChooser dc = new DirectoryChooser();
-            dc.setTitle("Select Workspace Folder");
-            File dir = dc.showDialog(stage);
-            if (dir != null) fileTreePanel.setRootPath(dir.toPath());
-        });
+        MenuItem openFolder = menuItem("Open Folder...", null, null,
+                this::openFolderDialog);
 
         MenuItem save = menuItem("Save", KeyCode.S, KeyCombination.CONTROL_DOWN,
                 () -> editorTabPane.saveActiveFile());
@@ -161,17 +156,58 @@ public final class MainLayout extends BorderPane {
 
     // ── Keyboard shortcuts ────────────────────────────────────────────────────
 
+    private void openFileDialog() {
+        FileChooser fc = new FileChooser();
+        fc.setTitle("Open File");
+        File f = fc.showOpenDialog(stage);
+        if (f != null) editorTabPane.openFile(f.toPath());
+    }
+
+    private void openFolderDialog() {
+        DirectoryChooser dc = new DirectoryChooser();
+        dc.setTitle("Select Workspace Folder");
+        File dir = dc.showDialog(stage);
+        if (dir != null) fileTreePanel.setRootPath(dir.toPath());
+    }
+
     private void registerShortcuts() {
         addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            boolean isCtrl = event.isControlDown();
+            long now = System.currentTimeMillis();
+            boolean chordActive = awaitingChordK && (now - chordKTimestamp < 2500);
+
+            // Handle Ctrl+K chord start
+            if (isCtrl && event.getCode() == KeyCode.K) {
+                awaitingChordK = true;
+                chordKTimestamp = now;
+                event.consume();
+                return;
+            }
+
+            // Handle Ctrl+K + Ctrl+O (or Ctrl+K followed by O)
+            if (chordActive && event.getCode() == KeyCode.O) {
+                awaitingChordK = false;
+                openFileDialog();
+                event.consume();
+                return;
+            }
+
+            if (event.getCode() != KeyCode.CONTROL && event.getCode() != KeyCode.SHIFT) {
+                awaitingChordK = false;
+            }
+
             if (event.getCode() == KeyCode.F5) {
                 if (event.isShiftDown()) terminalPanel.stopExecution();
                 else                    terminalPanel.runActiveFile();
                 event.consume();
-            } else if (event.isControlDown() && event.getCode() == KeyCode.T) {
+            } else if (isCtrl && event.getCode() == KeyCode.T) {
                 ThemeManager.toggleTheme(getScene());
                 event.consume();
-            } else if (event.isControlDown() && event.getCode() == KeyCode.W) {
+            } else if (isCtrl && event.getCode() == KeyCode.W) {
                 editorTabPane.closeActiveTab();
+                event.consume();
+            } else if (isCtrl && event.getCode() == KeyCode.O) {
+                openFileDialog();
                 event.consume();
             }
         });
