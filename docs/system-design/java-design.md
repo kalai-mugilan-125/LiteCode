@@ -140,18 +140,20 @@ flowchart LR
 
 ### Color Contrast Specifications:
 * **Dark Mode (`dark-theme.css`)**:
-  * Keywords: `#4fc1ff` (Cyan Bold)
-  * Types: `#4ec9b0` (Mint Teal Bold)
+  * Keywords: `#4fc1ff` (Cyan, normal weight)
+  * Types: `#4ec9b0` (Mint Teal, normal weight)
   * Comments: `#7ca668` (High-contrast Sage Green Italic)
   * Punctuation / Semicolons: `#d4d4d4` (Bright Silver)
   * Background: `#1e1e1e` | Plain Text: `#e0e0e0`
+  * Terminal: Dark console (`#0d0d0d`), prompt `#38bdf8`, text `#d4d4d4`
 * **Light Mode (`light-theme.css`)**:
-  * Keywords: `#0000ff` (Royal Blue Bold)
-  * Types: `#267f99` (Deep Teal)
+  * Keywords: `#0000ff` (Royal Blue, normal weight)
+  * Types: `#267f99` (Deep Teal, normal weight)
   * Strings: `#a31515` (Crimson Red)
   * Comments: `#008000` (Forest Green Italic)
   * Numbers: `#098658` (Emerald Green)
   * Background: `#ffffff` | Plain Text: `#1f2328`
+  * Terminal: Light console (`#ffffff` / `#f6f8fa`), prompt `#0969da`, text `#1f2328`
 
 ---
 
