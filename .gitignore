@@ -15,6 +15,7 @@ dependency-reduced-pom.xml
 tools/
 
 # Compiled binaries and object files
+*.class
 *.exe
 *.dll
 *.so
@@ -39,6 +40,9 @@ imgui.ini
 # IDE and Editor configurations
 .vscode/
 .idea/
+.settings/
+.classpath
+.project
 *.suo
 *.user
 *.userosv
